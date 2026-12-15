@@ -1,0 +1,40 @@
+{
+  "nim": {
+    "version": "2.4.0",
+    "url": "https://nim-lang.org/download/nim-2.4.0-linux_x64.tar.xz",
+    "sha256": "23c1c83d9031c498a2b3ad0bce153b8905710d04eb5922cf8ebd8f9d12125743"
+  },
+  "nfpm": {
+    "version": "2.49.2",
+    "url": "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz",
+    "sha256": "494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
+  },
+  "deps": [
+    {
+      "name": "bearssl_tls",
+      "url": "https://github.com/zystem/nim-bearssl-tls",
+      "ref": "v0.3.4",
+      "commit": "202d7c9e38d653868be55dfa88fa7ef2bf688f8d",
+      "license": "MIT"
+    },
+    {
+      "name": "bearssl",
+      "url": "https://github.com/zystem/nim-bearssl",
+      "ref": "",
+      "commit": "ce8ff94f2482322ea9ca684f1d456af994ea67bb",
+      "license": "MIT OR Apache-2.0",
+      "note": "the commit that nim-hsm is tested with (the tag v0.3.1.4 is another commit, 24c7418)"
+    },
+    {
+      "name": "yaml",
+      "url": "https://github.com/flyx/NimYAML",
+      "ref": "v2.2.0",
+      "commit": "9e43c0ab26381889a3d932b1e811def60f7408e1",
+      "license": "MIT"
+    }
+  ],
+  "images": {
+    "build": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "final": "gcr.io/distroless/base-debian12@sha256:fabbf1c0c357a3d42550111351daed089b20a2c954df13ee2fcff60602515e84"
+  }
+}

@@ -1,0 +1,3 @@
+# The service account of nim-hsm (systemd-sysusers.5)
+g nimhsm - -
+u nimhsm - "nim-hsm key door" /var/lib/nimhsm

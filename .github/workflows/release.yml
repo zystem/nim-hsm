@@ -1,0 +1,44 @@
+name: Release
+
+# a tag v*: the tests, then the files of the release (built twice from nothing, the two must be one file), the image on ghcr.io, each signed keyless
+# with the identity of this workflow. The steps are programs with arguments; the logic is in tools/release/release.py.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # the release
+      packages: write        # the image
+      id-token: write        # the keyless signature
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - run: python3 tools/release/release.py release --tag ${{ github.ref_name }}
+      - name: Sign the checksums
+        run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image
+        id: image
+        run: python3 tools/release/release.py image --version ${{ github.ref_name }} --push
+      - name: Sign the image
+        run: cosign sign --yes ${{ steps.image.outputs.digest }}
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create ${{ github.ref_name }} dist/* --title ${{ github.ref_name }} --generate-notes --verify-tag
