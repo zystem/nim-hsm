@@ -57,6 +57,7 @@ proc main() =
   case args[0]
   of "version":
     echo "nimhsm ", ProgramVersion
+    echo "commit ", ProgramCommit
   of "help", "-h", "-help", "--help":
     echo usage
   of "check":

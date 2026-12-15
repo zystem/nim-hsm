@@ -112,10 +112,30 @@ is. A claim that was not run is written "not run".
 - The suite lists what it does not check (KMS faces, card, locked token, `busy`, rotation, post-quantum
   groups, audit rotation, a failing audit log, the `encrypt`/`decrypt` commands); **a pass is not a
   claim of conformance** (its README says so too). `tools/cross-test.py` is eight steps, not that suite.
-- Not done: `ecies5` in the service (the core is done, see above), packaging and release (phase 5), the gRPC
+- Not done: `ecies5` in the service (the core is done, see above), publishing a release (the packaging is done, see below), the gRPC
   face (it needs a listener of its own, see below), `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`.
 - Not run: AddressSanitizer, fuzzing, load, any other client than hsmgate's own and `curl`,
   OpenBao and `vault-kubernetes-kms`, arm64.
+
+## Packaging and release (phase 5, 2026-12-14)
+
+What the tree has: the pins (`tools/release/pins.json`: Nim 2.4.0, `bearssl_tls` v0.3.4, `bearssl`, NimYAML v2.2.0, nfpm, the base images), the `Dockerfile`
+(build in a Debian 12 container, image on distroless with the OpenSC module), `tools/release/release.py` (deps, toolchain, build, archive, deb and rpm
+by nfpm, CycloneDX bill of materials, checksums, `test`, `repro`, `release`, `image`), `tools/release/pkgtest.py`, `packaging/` (unit, sysusers file, nfpm
+config), the workflows `ci.yml` and `release.yml`, `README.md`, `docs/install.md`, `docs/releasing.md`, `CHANGELOG.md`. The version and the commit are
+`-d:nimhsmVersion` and `-d:nimhsmCommit`; `nimhsm version` prints both. `config.nims` takes the pinned sources when `NIMHSM_DEPS` is set.
+- **Run**: the build in the container twice from nothing, one SHA-256 (`77caeb68a2b1…`); the hsmgate conformance suite (35) against that file; the
+  image built and run (`version`, `check` with a soft token, a `pkcs11` token: a wrong module refused, the OpenSC module loaded and the token `locked`
+  with no card); the archive, deb, rpm, bill of materials, `SHA256SUMS`; the packages installed, run and removed in `debian:12`, `debian:13`,
+  `ubuntu:24.04` and `fedora:latest` (24 cases, 0 failed); `release.py test` with the pinned sources (68 cases). `bearssl_tls` v0.3.4 replaces the
+  checkout of 3b90de9: the conformance suite passes with it.
+- **Found while doing it**: the `.gitignore` entry `nimhsm` hid `src/nimhsm/` (now `/nimhsm`); `git archive` leaves out submodules, and `bearssl`
+  keeps its C sources in one (`release.py deps` fetches them by the commit the tree names); the Python of Debian 12 has no `tarfile` filters (checked by
+  hand in `extract`); nim-lang.org refuses the default user agent of urllib; Ubuntu images do not install `/usr/share/doc`, so the example configuration
+  is in `/usr/share/nimhsm`.
+- **Not run**: the workflows (nothing pushed); `release.py release` and `image` as a whole (they need a clean, committed tree); cosign; the push of the
+  image; the unit under systemd; a card through the container; arm64; a vulnerability scan of the image and the packages; a comparison of the bill of
+  materials with a scanner's.
 
 ## Findings about the libraries (the SPEC said "not checked")
 

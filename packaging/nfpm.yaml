@@ -1,0 +1,55 @@
+# deb and rpm of nim-hsm, made by nfpm (pinned in tools/release/pins.json). Needs the environment VERSION (without the v), ARCH (amd64) and BUILD_DIR (with `nimhsm`).
+name: nimhsm
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+maintainer: zystem <10708003+zystem@users.noreply.github.com>
+description: |
+  A policy-checked network door in front of a key token (hsmgate written in Nim).
+  Private keys stay on a smart card or an HSM (or, for tests, in files); only clients with a
+  certificate of the configured CA use them, each for the keys, operations and contexts the
+  policy gives it. Every decision is written down before the answer goes out.
+vendor: nim-hsm
+homepage: https://github.com/zystem/nim-hsm
+license: MIT
+
+contents:
+  - src: ${BUILD_DIR}/nimhsm
+    dst: /usr/bin/nimhsm
+    file_info: {mode: 0755}
+  - src: packaging/nimhsm.service
+    dst: /usr/lib/systemd/system/nimhsm.service
+    file_info: {mode: 0644}
+  - src: packaging/nimhsm.sysusers
+    dst: /usr/lib/sysusers.d/nimhsm.conf
+    file_info: {mode: 0644}
+  # the directory is the package's; the configuration is read by the service through its own user, so the file is made readable for the group `nimhsm`
+  - dst: /etc/nimhsm
+    type: dir
+    file_info: {mode: 0755}
+  - src: deploy/nimhsm.minimal.yaml
+    dst: /usr/share/nimhsm/nimhsm.minimal.yaml
+  - src: README.md
+    dst: /usr/share/doc/nimhsm/README.md
+  - src: CHANGELOG.md
+    dst: /usr/share/doc/nimhsm/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/nimhsm/copyright
+
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.34)
+      - systemd
+    recommends:
+      - pcscd
+      - opensc
+  rpm:
+    depends:
+      - glibc >= 2.34
+      - systemd
+    recommends:
+      - pcsc-lite
+      - opensc

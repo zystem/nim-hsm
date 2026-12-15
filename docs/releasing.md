@@ -1,0 +1,61 @@
+# Building and releasing nim-hsm
+
+How-to for the maintainer. Every step is `tools/release/release.py` (Python, no shell); the Dockerfile and the workflows only call it. `python3 tools/release/release.py -h` lists the commands.
+
+## What a build is made of
+
+`tools/release/pins.json` names everything the program is built from, each by a hash or a commit:
+
+| What | Pin |
+|---|---|
+| Nim compiler | 2.4.0, the SHA-256 of the tarball from nim-lang.org |
+| `bearssl_tls` | tag `v0.3.4`, commit `202d7c9e38d6…` |
+| `bearssl` | commit `ce8ff94f2482…` (and its submodule `csources`, by the commit the tree names) |
+| `yaml` (NimYAML) | tag `v2.2.0`, commit `9e43c0ab2638…` |
+| `nfpm` (deb and rpm) | 2.49.2, the SHA-256 of the tarball |
+| build and final images | `debian:bookworm-slim` and `distroless/base-debian12`, by digest |
+
+A source is fetched by commit and the commit is checked after the fetch; a download is checked by SHA-256. A mismatch stops the build. To take a newer dependency, change the pin in the same change as the code that needs it and run the tests.
+
+The program is built in the container of the `Dockerfile` (Debian 12, gcc from its repository): the same flags every time, no build folder in the program (`-ffile-prefix-map`), no build id, no stamp of the VCS. The version and the commit come from `-d:nimhsmVersion` and `-d:nimhsmCommit`; a build that was not made for a release says `dev` and `unknown`. The date in the archive, the packages and the bill of materials is the date of the commit, never the time of the build.
+
+## Checks that run on every change
+
+`.github/workflows/ci.yml`:
+
+- `release.py test`: the unit tests with the pinned compiler and sources (JUnit XML in `build/results`).
+- `release.py repro`: the program built twice in the container from nothing (`docker build --no-cache`); the two files must have the same SHA-256.
+
+The image copies the stage `binary` that the archive and the packages are made from, so the image and the archive hold one file.
+
+## Make a release
+
+1. Update `CHANGELOG.md` (move the entries from `Unreleased`, put the date) and merge it.
+2. Tag the merge commit `vX.Y.Z` and push the tag. The workflow `.github/workflows/release.yml` then runs the checks above and `release.py release --tag vX.Y.Z`, which refuses a tree that is not clean and writes to `dist/`:
+   `nimhsm_X.Y.Z_linux_amd64.tar.gz`, `nimhsm_X.Y.Z_amd64.deb`, `nimhsm-X.Y.Z-1.x86_64.rpm`, `nimhsm_X.Y.Z.cdx.json` (the bill of materials) and `SHA256SUMS`.
+3. The workflow signs `SHA256SUMS` (cosign, keyless, `SHA256SUMS.sigstore.json`), builds and pushes `ghcr.io/zystem/nim-hsm:X.Y.Z`, signs the image digest, and creates the GitHub release with the files of `dist/`.
+
+To try the same by hand (the tree must be clean, so commit first):
+
+```bash
+python3 tools/release/release.py release --tag v0.1.0
+python3 tools/release/pkgtest.py dist 0.1.0
+```
+
+`pkgtest.py` installs the deb and the rpm in clean containers and writes `build/pkgtest.xml`.
+
+## What was run
+
+On 2026-12-14, with the tree of the branch `packaging` before it was committed (so `release` itself, which needs a clean tree, was not run):
+
+- The container build, twice from nothing (`--no-cache`): the same SHA-256 (`77caeb68a2b1…`).
+- The archive, the deb, the rpm, the bill of materials and `SHA256SUMS` from that file, and `pkgtest.py` on them: 24 cases, 0 failed.
+- `release.py test`: 68 cases, 0 failed.
+
+Not run: the workflows (nothing was pushed), `cosign` signing and verification, the push of the image, `release.py release` as a whole, `release.py image`. The bill of materials lists the pinned sources and glibc; it was not compared with the output of a scanner (`syft`), and the packages and the image were not scanned for vulnerabilities.
+
+## Known limits
+
+- Reproducibility holds for the same pinned images and the same Debian package versions of `gcc` and `libc6-dev`: the packages are not pinned (as in hsmgate); a security update of `gcc` in Debian 12 can change the file. The check in CI shows it when it happens; a release records the SHA-256 in `SHA256SUMS`.
+- amd64 only. An arm64 build needs a second pinned toolchain and a runner; not done.
+- The program is dynamic (the PKCS#11 module is loaded with `dlopen`), so it needs glibc 2.34 or newer.

@@ -13,13 +13,20 @@ proc newest(prefix: string): string =
       if kind == pcDir and extractFilename(p).startsWith(prefix & "-"): dirs.add p
   dirs.sort()
   if dirs.len > 0: dirs[^1] else: ""
-for name in ["bearssl_tls", "yaml"]:
-  let d = newest(name)
-  if d != "": switch("path", d)
-# bearssl_tls 0.2.0 (the key exchange of a connection, X25519MLKEM768) is on its main but not released: a checkout of the commit
-# bf57e0a or later, named by NIMHSM_BEARSSL_TLS, comes first when it is set
-let tlsSrc = getEnv("NIMHSM_BEARSSL_TLS")
-if tlsSrc != "": switch("path", tlsSrc / "src")
-let bs = newest("bearssl-0.3.1.4")
-if bs != "": switch("path", bs)
+# a release build: the pinned sources of tools/release/pins.json, made by `tools/release/release.py deps DIR`, and nothing else
+let pinned = getEnv("NIMHSM_DEPS")
+if pinned != "":
+  switch("path", pinned / "bearssl_tls" / "src")
+  switch("path", pinned / "bearssl")
+  switch("path", pinned / "yaml")
+else:
+  for name in ["bearssl_tls", "yaml"]:
+    let d = newest(name)
+    if d != "": switch("path", d)
+  # bearssl_tls 0.2.0 or later is not in the packages of this machine: a checkout of a tag (v0.3.4 is pinned for a release), named by
+  # NIMHSM_BEARSSL_TLS, comes first when it is set
+  let tlsSrc = getEnv("NIMHSM_BEARSSL_TLS")
+  if tlsSrc != "": switch("path", tlsSrc / "src")
+  let bs = newest("bearssl-0.3.1.4")
+  if bs != "": switch("path", bs)
 switch("path", thisDir() / "src")

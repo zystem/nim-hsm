@@ -2,7 +2,9 @@
 import std/[tables, algorithm, strutils, os, posix, atomics]
 import ./[config, backend, keyops, policy, audit, gate, transit, ecies, server, http, creds, pkcs11tok, util, metrics, jwt, kmsrest]
 
-const ProgramVersion* = "v0.0.1-dev"
+# set by -d:nimhsmVersion=0.1.0 -d:nimhsmCommit=<sha> in a release build (tools/release/release.py build); a build that was not made for a release says dev / unknown
+const ProgramVersion* {.strdefine: "nimhsmVersion".} = "dev"
+const ProgramCommit* {.strdefine: "nimhsmCommit".} = "unknown"
 
 type App* = ref object
   cfg*: Config
