@@ -1,0 +1,14 @@
+# Dependabot does not read nimble: the Nim dependencies are pinned by commit in tools/release/pins.json.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
