@@ -8,7 +8,7 @@ How-to for the maintainer. Every step is `tools/release/release.py` (Python, no 
 
 | What | Pin |
 |---|---|
-| Nim compiler | 2.4.0, the SHA-256 of the tarball from nim-lang.org |
+| Nim compiler | 2.4.0, from the image `ghcr.io/zystem/nim-upstream` (the owner's mirror of the official image), pinned by digest in `pins.json` and in the `FROM … AS nim` line of each Dockerfile; `release.py pins` checks that they agree |
 | `bearssl_tls` | tag `v0.3.4`, commit `202d7c9e38d6…` |
 | `bearssl` | commit `ce8ff94f2482…` (and its submodule `csources`, by the commit the tree names) |
 | `yaml` (NimYAML) | tag `v2.2.0`, commit `9e43c0ab2638…` |

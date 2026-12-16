@@ -1,0 +1,31 @@
+name: ClusterFuzzLite (pull request)
+# A short fuzzing run on every pull request: ClusterFuzzLite builds the targets of fuzz/ (see .clusterfuzzlite/) with
+# AddressSanitizer and fuzzes the code that the change touches. A crash fails the check; it is mended, not skipped.
+on:
+  pull_request:
+    branches: [main]
+permissions: read-all
+concurrency:
+  group: cflite-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Build the fuzzers
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c
+          sanitizer: address
+      - name: Run the fuzzers
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 300
+          mode: code-change
+          sanitizer: address
+          output-sarif: true

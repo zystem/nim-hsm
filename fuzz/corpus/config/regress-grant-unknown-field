@@ -1,0 +1,2 @@
+clients:
+  - {name: a, keys: {k: {zzz: 1}}}

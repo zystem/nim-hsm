@@ -176,7 +176,9 @@ proc readToken(n: Node): Token =
     of "name": result.name = str(v, k)
     of "type": result.typ = str(v, k)
     of "keys":
-      for (lk, lv) in mapOf(v, "Token").pairs: result.keys.add (lk, str(lv, "keys"))
+      for (lk, lv) in mapOf(v, "Token").pairs:
+        let path = str(lv, "keys")   # before the tuple, as for the keys below
+        result.keys.add (lk, path)
     of "module": result.module = str(v, k)
     of "token_label": result.tokenLabel = str(v, k)
     of "token_serial": result.tokenSerial = str(v, k)
@@ -271,7 +273,9 @@ proc readClient(n: Node): Client =
         of "cn": result.identity.cn = str(v, k)
         else: unknown(v, k, "Identity")
     of "keys":
-      for (gk, gv) in mapOf(v, "Client").pairs: result.keys.add (gk, readGrant(gv))
+      for (gk, gv) in mapOf(v, "Client").pairs:
+        let grant = readGrant(gv)   # before the tuple: a ConfigError inside a tuple constructor leaks the copy of the name (ARC; found by fuzz/fconfig.nim)
+        result.keys.add (gk, grant)
     of "sigv4": (if not v.isNull: result.sigv4 = some readSigV4(v))
     of "jwt": (if not v.isNull: result.jwt = some readJwt(v))
     of "oauth": (if not v.isNull: result.oauth = some readOAuth(v))
@@ -345,7 +349,9 @@ proc readConfig(root: Node): Config =
     of "tokens":
       for x in seqOf(v, k): c.tokens.add readToken(x)
     of "keys":
-      for (kn, kv) in mapOf(v, "Config").pairs: c.keys.add (kn, readKey(kv))
+      for (kn, kv) in mapOf(v, "Config").pairs:
+        let key = readKey(kv)       # before the tuple, as above
+        c.keys.add (kn, key)
     of "clients":
       for x in seqOf(v, k): c.clients.add readClient(x)
     else: unknown(v, k, "Config")

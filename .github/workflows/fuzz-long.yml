@@ -1,0 +1,40 @@
+name: Fuzzing (long run)
+# The long run: every target for hours, once a week and on demand, never on a laptop. The corpus that grew and every crash are
+# kept as artifacts, the verdict is JUnit XML (build/fuzz/fuzz.xml). A crash is a fault: mend the code and put its input
+# into fuzz/corpus/<name>/ (a regression test of the replay job of ci.yml).
+on:
+  schedule:
+    - cron: '47 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: seconds of fuzzing for each target
+        default: '10800'
+permissions: read-all
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fhttp1, fb64, fecies, fconfig, fjwt, fsigv4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/release/release.py toolchain "${RUNNER_TEMP:?}/nim"
+      - run: python3 tools/release/release.py deps "${RUNNER_TEMP:?}/deps"
+      - run: python3 tools/fuzz/fuzz.py run --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps" --seconds "${FUZZ_SECONDS:?}" "${FUZZ_TARGET:?}"
+        env:
+          FUZZ_SECONDS: ${{ inputs.seconds || '10800' }}
+          FUZZ_TARGET: ${{ matrix.target }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: |
+            build/fuzz/fuzz.xml
+            build/fuzz/crash
+            build/fuzz/work
+          retention-days: 30

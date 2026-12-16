@@ -32,3 +32,22 @@ jobs:
           persist-credentials: false
       - run: python3 tools/release/release.py check-clean
       - run: python3 tools/release/release.py repro
+
+  # the corpus and the saved crashes of fuzz/ replayed under AddressSanitizer: a fault that was mended stays mended
+  fuzz-replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/release/release.py pins
+      - run: python3 tools/release/release.py toolchain "${RUNNER_TEMP:?}/nim"
+      - run: python3 tools/release/release.py deps "${RUNNER_TEMP:?}/deps"
+      - run: python3 tools/fuzz/fuzz.py run --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fuzz-replay
+          path: |
+            build/fuzz/fuzz.xml
+            build/fuzz/crash
