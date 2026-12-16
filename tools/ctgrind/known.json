@@ -1,0 +1,25 @@
+{
+  "about": "Branches on secret-derived values that are public by design. A finding is dropped only when its case, its kind and the innermost function all match an entry here; the run says how many each entry dropped, and an entry that dropped nothing in a run is a failure (a stale entry hides a future fault). Nothing here is a Valgrind suppression: tools/ctgrind/run.py reads the XML and applies this list itself.",
+  "entries": [
+    {
+      "case": "ecdsa-sign",
+      "function": "br_ecdsa_i31_sign_raw",
+      "why": "RFC 6979 key check and nonce rejection: the branches test whether the private key is valid (zero or not below the order: refused, a fact about the key that the caller already holds) and whether a nonce candidate is zero or not below the order (probability about 2^-128 per candidate; this is the rejection loop of RFC 6979 itself)."
+    },
+    {
+      "case": "ecdsa-sign",
+      "function": "br_i31_rshift",
+      "why": "Called from br_ecdsa_i31_bits2int on a nonce candidate: the number of 31-bit limbs follows the bit length of the 31 bytes taken from it, so the loop count changes only when the whole top limb (31 bits) of the candidate is zero: probability 2^-31 per signature, too small to learn anything from."
+    },
+    {
+      "case": "ecdsa-sign",
+      "function": "asn1_int_length",
+      "why": "The DER encoding of the signature (r and s) takes the length of each integer from its value (leading zero bytes, the high bit). r and s are the output that is sent out, so their length is public."
+    },
+    {
+      "case": "mlkem-keygen",
+      "function": "mlk_rej_uniform_c",
+      "why": "Rejection sampling of the public matrix A from rho. rho is the first half of the hash of the secret seed and is published in the encapsulation key; so what the timing tells is the public key."
+    }
+  ]
+}

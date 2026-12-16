@@ -36,3 +36,16 @@ suite "crypto":
     expect ValueError: discard mlkemKeyFromSeed(newSeq[byte](63))
     expect ValueError: discard mlkemEncaps(newSeq[byte](10), newSeq[byte](32))
     expect ValueError: discard mlkemDecaps(newSeq[byte](10), newSeq[byte](10))
+
+suite "p256Mul without a branch on the secret":
+  test "a valid point gives the X coordinate, an invalid one gives false and zeros":
+    let priv = p256NewScalar()
+    let peer = p256Public(p256NewScalar())
+    let ok = p256Mul(peer, priv)
+    check ok[0]
+    check ok[1] != default(array[32, byte])
+    var bad = peer
+    bad[40] = bad[40] xor 1               # off the curve
+    let r = p256Mul(bad, priv)
+    check not r[0]
+    check r[1] == default(array[32, byte])

@@ -66,11 +66,15 @@ proc p256Mul*(point65: openArray[byte], scalar32: openArray[byte]): (bool, array
   let impl = ecGetDefault()
   var p: array[65, byte]
   for i in 0 ..< 65: p[i] = point65[i]
-  if impl.mul(addr p[0], 65, unsafeAddr scalar32[0], 32, EC_secp256r1) != 1'u32: return (false, res)
+  # no branch on the result of the multiplication: it is computed with the secret scalar, and a branch on anything
+  # derived from it is what the constant-time test (tests/ctgrind) looks for. The X coordinate is masked to zero
+  # when the point was not valid, so that false still comes with zeros.
+  let r = impl.mul(addr p[0], 65, unsafeAddr scalar32[0], 32, EC_secp256r1)
   var xl: csize_t
   let off = impl.xoff(EC_secp256r1, xl)
-  for i in 0 ..< 32: res[i] = p[int(off) + i]
-  (true, res)
+  let mask = byte(0'u32 - (r and 1'u32))
+  for i in 0 ..< 32: res[i] = p[int(off) + i] and mask
+  (r == 1'u32, res)
 
 proc p256Public*(scalar32: openArray[byte]): seq[byte] =
   let impl = ecGetDefault()
