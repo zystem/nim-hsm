@@ -1,5 +1,6 @@
 ## Thin wrappers over BearSSL: the only place of this project's crypto that calls C.
 import std/sysrand
+import ./util
 import bearssl/abi/[bearssl_ec, bearssl_hash, bearssl_kdf, bearssl_aead, bearssl_block, bearssl_hmac]
 
 type HashKind* = enum hkSha256, hkSha384, hkSha512
@@ -61,8 +62,8 @@ proc aesGcmOpen*(key, nonce, aad, sealed: openArray[byte], plain: var seq[byte])
 
 proc p256Mul*(point65: openArray[byte], scalar32: openArray[byte]): (bool, array[32, byte]) =
   ## ECDH: X coordinate of scalar * point. false when the point is not valid.
-  var res: array[32, byte]
-  if point65.len != 65 or point65[0] != 4 or scalar32.len != 32: return (false, res)
+  ## The result is built in `result` itself (a local copy of the shared secret would stay in the dead stack), and the working point is zeroed.
+  if point65.len != 65 or point65[0] != 4 or scalar32.len != 32: return
   let impl = ecGetDefault()
   var p: array[65, byte]
   for i in 0 ..< 65: p[i] = point65[i]
@@ -73,8 +74,9 @@ proc p256Mul*(point65: openArray[byte], scalar32: openArray[byte]): (bool, array
   var xl: csize_t
   let off = impl.xoff(EC_secp256r1, xl)
   let mask = byte(0'u32 - (r and 1'u32))
-  for i in 0 ..< 32: res[i] = p[int(off) + i] and mask
-  (r == 1'u32, res)
+  for i in 0 ..< 32: result[1][i] = p[int(off) + i] and mask
+  result[0] = (r == 1'u32)
+  burn(addr p[0], 65)                 # the whole point is a secret: the X coordinate is the shared secret, and Y gives X
 
 proc p256Public*(scalar32: openArray[byte]): seq[byte] =
   let impl = ecGetDefault()

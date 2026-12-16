@@ -3,11 +3,17 @@ import std/[os, posix, strutils, times]
 
 var O_NOFOLLOW {.importc: "O_NOFOLLOW", header: "<fcntl.h>".}: cint
 
+proc explicitBzero(p: pointer, n: csize_t) {.importc: "explicit_bzero", header: "<string.h>".}
+
+proc burn*(p: pointer, n: int) =
+  ## zero n bytes that the compiler may not drop as a dead store (a buffer that is freed or goes out of scope next)
+  if n > 0: explicitBzero(p, csize_t(n))
+
 proc wipe*(b: var seq[byte]) =
-  for i in 0 ..< b.len: b[i] = 0
+  if b.len > 0: burn(addr b[0], b.len)
 
 proc wipe*(s: var string) =
-  for i in 0 ..< s.len: s[i] = '\0'
+  if s.len > 0: burn(addr s[0], s.len)
 
 proc isValidUtf8*(s: string): bool =
   var i = 0

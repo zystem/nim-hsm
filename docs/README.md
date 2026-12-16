@@ -7,6 +7,7 @@
 | [fuzzing.md](fuzzing.md) | how-to and reference | run the fuzz targets, add one, read the results |
 | [wycheproof.md](wycheproof.md) | how-to and reference | run the Wycheproof vectors, the decisions on them, what was skipped |
 | [constant-time.md](constant-time.md) | how-to and reference | the constant-time check under Valgrind, what is run, which findings are dropped and why |
+| [wipe.md](wipe.md) | how-to and reference | the check that no copy of a secret stays in memory after an operation, what it covers |
 | `../README.md` | tutorial (the try-it) and overview | the first run, the ways to install, words |
 | `../SPEC.md` | explanation | what nim-hsm is meant to do and how it differs from hsmgate |
 | `../STATUS.md` | reference | what was done, run and not run |
