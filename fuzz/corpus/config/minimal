@@ -1,0 +1,27 @@
+# nimhsm.minimal.yaml: the smallest working configuration: a software token, one key, one client. For trying it out and for tests (the key is a file).
+# The settings are the same as hsmgate's (nim-hsm reads the same file); a card is a token of `type: pkcs11` (see SPEC.md).
+#
+# The files it names, made by hand (nim-hsm has no `ca setup` yet; any CA that makes ECDSA P-256 certificates will do, for example openssl):
+#   the soft key:   head -c32 /dev/urandom | xxd -p -c64 > /etc/nimhsm/soft-key.hex; chmod 400 /etc/nimhsm/soft-key.hex
+#   the CA, the certificate of the service and one client certificate with CN=demo: see docs/install.md
+# Check it before the start:   nimhsm check -config /etc/nimhsm/nimhsm.yaml
+listen: 127.0.0.1:8443
+tls:
+  cert: /etc/nimhsm/server.pem          # the certificate of the service
+  key: /etc/nimhsm/server.key
+  client_ca: /etc/nimhsm/ca/ca.pem      # only certificates from this CA get past the handshake
+audit: {file: /var/log/nimhsm/audit.log}
+
+tokens:
+  - {name: soft, type: soft, keys: {m1: /etc/nimhsm/soft-key.hex}}    # label -> the file with the private key (64 hex digits)
+
+keys:
+  demo:
+    versions: [{token: soft, label: m1}]
+    aad: {mode: fixed}                   # no context: the simplest; use `mode: context` with `allow: ["myapp/"]` to bind a ciphertext to where it belongs
+
+clients:
+  - name: demo
+    identity: {cn: demo}                 # the common name of the client certificate
+    keys:
+      demo: {ops: [encrypt, decrypt], per_minute: 120}   # what it may do with the key, and how often (no per_minute: no limit)

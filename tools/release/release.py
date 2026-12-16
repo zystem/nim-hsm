@@ -3,7 +3,8 @@
 
   check-clean                       the tree has no change and no untracked file (the first step of a release)
   deps DIR                          the pinned sources of the dependencies (git, by commit) into DIR/<name>
-  toolchain DIR                     the pinned Nim compiler (checked by SHA-256) into DIR
+  toolchain DIR                     the pinned Nim compiler (/opt/nim of the pinned image, by digest) into DIR
+  pins                              the Dockerfiles name the same Nim image as tools/release/pins.json
   build --out FILE --version V --commit C --deps DIR --nim DIR
                                     the one command line that makes the program, for the image and for the archive
   archive --bin FILE --version V --date D --out DIR
@@ -164,22 +165,33 @@ def deps(a):
 
 
 def toolchain(a):
+    """The pinned Nim compiler: /opt/nim of the pinned image, copied into DIR (the Dockerfiles take it with COPY --from)."""
     dest = pathlib.Path(need(a.dir, "DIR"))
     if (dest / "bin/nim").exists():
         return
     dest.mkdir(parents=True, exist_ok=True)
     n = PINS["nim"]
-    tmp = dest / "nim.tar.xz"
-    download(n["url"], n["sha256"], tmp)
-    with tarfile.open(tmp) as t:
-        for m in t.getmembers():
-            parts = pathlib.PurePosixPath(m.name).parts
-            if len(parts) < 2:
-                continue
-            m.name = str(pathlib.PurePosixPath(*parts[1:]))
-            extract(t, m, dest)
-    tmp.unlink()
+    cid = subprocess.run(["docker", "create", "--", n["image"]], check=True, capture_output=True, text=True).stdout.strip()
+    need(cid, "the id of the container")
+    try:
+        run(["docker", "cp", "--", cid + ":/opt/nim/.", dest])
+    finally:
+        subprocess.run(["docker", "rm", "--", cid], check=True, capture_output=True)
+    if not (dest / "bin/nim").exists():
+        sys.exit("release.py: the image %s has no /opt/nim/bin/nim" % n["image"])
     print("nim", n["version"])
+
+
+def pins_check(_):
+    """The Dockerfiles that take Nim from an image name the image of tools/release/pins.json (Dependabot moves one without the other)."""
+    want = "FROM %s AS nim" % PINS["nim"]["image"]
+    bad = []
+    for f in ("Dockerfile", ".clusterfuzzlite/Dockerfile"):
+        if want not in (ROOT / f).read_text().splitlines():
+            bad.append(f)
+    if bad:
+        sys.exit("release.py: %s: no line `%s`" % (", ".join(bad), want))
+    print("the Nim image is the same in pins.json and the Dockerfiles")
 
 
 def build(a):
@@ -352,6 +364,7 @@ def test(a):
     """The unit tests with the pinned compiler and the pinned sources (what CI runs); the results are JUnit XML in build/results."""
     depsdir = ROOT / "build/deps"
     nimdir = ROOT / "build/nim"
+    pins_check(None)
     toolchain(argparse.Namespace(dir=str(nimdir)))
     deps(argparse.Namespace(dir=str(depsdir)))
     env = dict(os.environ)
@@ -435,6 +448,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check-clean").set_defaults(fn=check_clean)
+    sub.add_parser("pins").set_defaults(fn=pins_check)
     for name, fn in (("deps", deps), ("toolchain", toolchain), ("nfpm", nfpm), ("sums", sums)):
         p = sub.add_parser(name)
         p.add_argument("dir")

@@ -1,8 +1,8 @@
 {
   "nim": {
     "version": "2.4.0",
-    "url": "https://nim-lang.org/download/nim-2.4.0-linux_x64.tar.xz",
-    "sha256": "23c1c83d9031c498a2b3ad0bce153b8905710d04eb5922cf8ebd8f9d12125743"
+    "image": "ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41fe07ef09c9f489062cf04e5b7cbbeeafb03d90058588deab46f2798c",
+    "note": "the owner's mirror of the official image (github.com/zystem/nim-alpine); the compiler is in /opt/nim. The Dockerfiles carry the same reference in `FROM ... AS nim` (release.py pins checks it)"
   },
   "nfpm": {
     "version": "2.49.2",

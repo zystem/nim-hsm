@@ -1,0 +1,3 @@
+AWS4-HMAC-SHA256 Credential=AKIDTEST/20261216/local/kms/aws4_request, SignedHeaders=host;x-amz-date;x-amz-target, Signature=0000000000000000000000000000000000000000000000000000000000000000
+b=2&a=1
+{"KeyId":"k"}

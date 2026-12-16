@@ -161,3 +161,10 @@ config), the workflows `ci.yml` and `release.yml`, `README.md`, `docs/install.md
   `server.nim`). It is **not made yet**: hsmgate's own released client sends no ALPN and `tools/cross-test.py` uses it.
   To do after the merge and the release of the client: set the list, send `http/1.1` from the test tools, and drop
   the ALPN row from the differences table of SPEC.md (the gRPC row stays). Not run: nim-hsm against the PR.
+
+## Fuzzing (2026-12-16)
+See [docs/fuzzing.md](docs/fuzzing.md): six targets (HTTP/1.1, base64, the envelope, the configuration, bearer tokens, the request signature), `tools/fuzz/fuzz.py`, ClusterFuzzLite on pull requests, a weekly long run. Found and mended: a leak on the refusal path of the configuration. Not fuzzed: the JSON bodies of the faces, `ecies5`, PKCS#11 responses. The workflows were not run on GitHub.
+
+### Nim from the mirror image (2026-12-16)
+
+At the request of the CiNim session and the owner, the compiler is taken from `ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41…` (`COPY --from=nim /opt/nim`; `release.py toolchain` copies it with `docker create` and `docker cp`; `release.py pins` checks that `pins.json` and the Dockerfiles name the same image, and CI runs it). Run: the build of `ce28c0b` with it gives the same SHA-256 as before (`44d15dd4…`); the ClusterFuzzLite builder image builds and has Nim 2.4.0. Not run: arm64, the GitHub workflows with it.

@@ -1,0 +1,7 @@
+listen: 127.0.0.1:8443
+tokens:
+  - {name: soft, type: soft, keys: {m1: /k}}
+keys:
+  demo: {versions: [{token: soft, label: m1}]}
+clients:
+  - {name: a, identity: {cn: a}, keys: {demo: {ops: [encrypt]}}}
