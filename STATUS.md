@@ -168,3 +168,8 @@ See [docs/fuzzing.md](docs/fuzzing.md): six targets (HTTP/1.1, base64, the envel
 ### Nim from the mirror image (2026-12-16)
 
 At the request of the CiNim session and the owner, the compiler is taken from `ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41…` (`COPY --from=nim /opt/nim`; `release.py toolchain` copies it with `docker create` and `docker cp`; `release.py pins` checks that `pins.json` and the Dockerfiles name the same image, and CI runs it). Run: the build of `ce28c0b` with it gives the same SHA-256 as before (`44d15dd4…`); the ClusterFuzzLite builder image builds and has Nim 2.4.0. Not run: arm64, the GitHub workflows with it.
+
+## Wycheproof vectors (2026-12-16)
+
+Rule from the owner's CLAUDE.md ("Cryptography: Wycheproof vectors and constant-time tests"). Done: `tools/wycheproof/run.py` runs 4060 vectors of the pinned commit `cb2308fa…` against the crypto of the program; 0 failed, 389 skipped with reasons, 231 `acceptable` ones refused and 1 accepted by a recorded decision (docs/wycheproof.md). It found three faults, mended with tests in `tests/tcrypto.nim`: HKDF with a too large output, a non-canonical DER encoding of an ECDSA signature accepted, an assertion on an ML-KEM input of a wrong length. Run on amd64 only; the new CI job `wycheproof` has not run on GitHub; the hsmgate conformance suite was not re-run after the stricter ECDSA check.
+Not done: the constant-time tests (TIMECOP/ctgrind under Valgrind: valgrind 3.22 is on this machine; dudect on GitHub Actions or Buildbot), the test that keys are wiped after use, vectors of other RSA sizes, SHA-384/512 ECDSA and the `hpke_mlkem768_*` vectors for `ecies5`, the PKCS#11 mechanisms against a software token.

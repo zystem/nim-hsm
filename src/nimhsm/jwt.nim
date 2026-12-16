@@ -62,7 +62,7 @@ proc rsaFromPkcs1(der: seq[byte]): RsaPub =
 
 const rsaOid = @[0x2a'u8, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]
 
-proc rsaFromSpki(der: seq[byte]): RsaPub =
+proc rsaFromSpki*(der: seq[byte]): RsaPub =
   var d = Der(b: der)
   var seqc, algSeq, oid, bits: seq[byte]
   if not expect(d, 0x30, seqc): return nil
@@ -143,7 +143,7 @@ proc peekIssuer*(tok: string): Option[string] =
   except CatchableError: discard
   none(string)
 
-proc rsaVerify(pub: RsaPub, alg: string, signed: string, sig: seq[byte]): bool =
+proc rsaVerify*(pub: RsaPub, alg: string, signed: string, sig: seq[byte]): bool =
   if sig.len != pub.n.len: return false
   var key = RsaPublicKey(n: unsafeAddr pub.n[0], nlen: csize_t(pub.n.len), e: unsafeAddr pub.e[0], elen: csize_t(pub.e.len))
   let h = sha256(cast[seq[byte]](signed))

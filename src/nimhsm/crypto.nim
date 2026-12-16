@@ -15,6 +15,12 @@ proc sha256*(data: openArray[byte]): array[32, byte] =
   sha256Out(c, addr result[0])
 
 proc hkdf*(kind: HashKind, ikm, salt, info: openArray[byte], outLen: int): seq[byte] =
+  ## RFC 5869: at most 255 blocks of the hash; a larger (or a negative) size is refused, not cut or filled with zeros.
+  let hashLen = (case kind
+    of hkSha256: 32
+    of hkSha384: 48
+    of hkSha512: 64)
+  if outLen < 0 or outLen > 255 * hashLen: raise newException(ValueError, "HKDF output is at most 255 blocks of the hash")
   var hc: HkdfContext
   let vt = (case kind
     of hkSha256: addr sha256Vtable
@@ -187,8 +193,24 @@ proc ecdsaSignDer*(priv32, digest32: openArray[byte]): seq[byte] =
   if n == 0: raise newException(ValueError, "signing failed")
   result.setLen int(n)
 
+proc strictEcdsaDer(sig: openArray[byte]): bool =
+  ## The one DER encoding of SEQUENCE { INTEGER r, INTEGER s } of P-256: short lengths, a positive INTEGER with no
+  ## useless leading zero (BearSSL takes the others; they are other bytes for the same signature, so a signature could be changed unseen).
+  if sig.len < 8 or sig.len > 72 or sig[0] != 0x30 or int(sig[1]) != sig.len - 2: return false
+  var i = 2
+  for _ in 0 .. 1:
+    if i + 2 > sig.len or sig[i] != 0x02: return false
+    let n = int(sig[i + 1])
+    if n == 0 or n > 33 or i + 2 + n > sig.len: return false
+    if sig[i + 2] >= 0x80: return false                                   # negative
+    if n > 1 and sig[i + 2] == 0 and sig[i + 3] < 0x80: return false      # a leading zero that is not needed
+    if n == 33 and sig[i + 2] != 0: return false
+    i += 2 + n
+  i == sig.len
+
 proc ecdsaVerifyDer*(pub65, digest32, sig: openArray[byte]): bool =
   if pub65.len != 65 or digest32.len != 32 or sig.len == 0: return false
+  if not strictEcdsaDer(sig): return false
   var pk = EcPublicKey(curve: EC_secp256r1, q: unsafeAddr pub65[0], qlen: 65)
   let v = ecdsaVrfyAsn1GetDefault()
   v(ecGetDefault(), unsafeAddr digest32[0], 32, addr pk, unsafeAddr sig[0], csize_t(sig.len)) == 1'u32
@@ -238,7 +260,7 @@ const
 
 proc mlkemKeyFromSeed*(seed64: openArray[byte]): (seq[byte], seq[byte]) =
   ## (encapsulation key of 1184 bytes, the secret of 2400 bytes) from the seed d||z of 64 bytes
-  doAssert seed64.len == MLKEM768_SEED_LEN
+  if seed64.len != MLKEM768_SEED_LEN: raise newException(ValueError, "an ML-KEM seed is 64 bytes")
   var work = newSeq[byte](MLKEM768_WORK_LEN)
   var pk = newSeq[byte](MLKEM768_PUBLIC_LEN)
   var sk = newSeq[byte](MLKEM768_SECRET_LEN)
@@ -248,7 +270,7 @@ proc mlkemKeyFromSeed*(seed64: openArray[byte]): (seq[byte], seq[byte]) =
 
 proc mlkemEncaps*(pk: openArray[byte], coins32: openArray[byte]): (seq[byte], seq[byte]) =
   ## (ciphertext of 1088 bytes, shared secret of 32)
-  doAssert pk.len == MLKEM768_PUBLIC_LEN and coins32.len == 32
+  if pk.len != MLKEM768_PUBLIC_LEN or coins32.len != 32: raise newException(ValueError, "an ML-KEM-768 public key is 1184 bytes and the coins 32")
   var work = newSeq[byte](MLKEM768_WORK_LEN)
   var ct = newSeq[byte](MLKEM768_CT_LEN)
   var ss = newSeq[byte](32)
@@ -258,7 +280,7 @@ proc mlkemEncaps*(pk: openArray[byte], coins32: openArray[byte]): (seq[byte], se
 
 proc mlkemDecaps*(sk, ct: openArray[byte]): seq[byte] =
   ## the shared secret; a ciphertext that is not the one of the key gives an unrelated secret (implicit rejection), not an error
-  doAssert sk.len == MLKEM768_SECRET_LEN and ct.len == MLKEM768_CT_LEN
+  if sk.len != MLKEM768_SECRET_LEN or ct.len != MLKEM768_CT_LEN: raise newException(ValueError, "an ML-KEM-768 secret is 2400 bytes and a ciphertext 1088")
   var work = newSeq[byte](MLKEM768_WORK_LEN)
   result = newSeq[byte](32)
   if mlkem768Decaps(addr work[0], csize_t(work.len), addr result[0], unsafeAddr ct[0], unsafeAddr sk[0]) != 1:
