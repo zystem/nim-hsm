@@ -4,7 +4,7 @@ nim-hsm stands in front of a key token, so a report of a weakness is welcome and
 
 ## Reporting
 
-- Use GitHub's private vulnerability reporting for this repository (Security → Report a vulnerability).
+- Use GitHub's private vulnerability reporting for this repository: <https://github.com/zystem/nim-hsm/security/advisories/new> (Security → Report a vulnerability).
 - Do not put details of an unfixed problem into a public issue.
 - Say what you saw, on which commit, and how to see it again; a failing test is the best report.
 
