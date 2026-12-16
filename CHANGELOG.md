@@ -9,11 +9,13 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ### Added (tests)
 - The Wycheproof vectors (4060 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS, ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
+- A constant-time check of the crypto under Valgrind (TIMECOP / ctgrind): 17 cases, with a control that must be reported: see [docs/constant-time.md](docs/constant-time.md).
 
 ### Changed
 - The Nim compiler comes from the owner's mirror image `ghcr.io/zystem/nim-upstream` by digest, not from a tarball of nim-lang.org. The program built is the same file (SHA-256 checked on the commit `ce28c0b`).
 
 ### Fixed
+- `p256Mul` (ECDH) branched on a value derived from the secret scalar; it is now free of branches on it. Found by the constant-time check.
 - HKDF returned bytes for an output of more than 255 blocks of the hash; it now refuses. ECDSA verification took signatures in a non-canonical DER encoding (a long-form length, a useless leading zero); it now takes the one DER encoding. The ML-KEM wrappers stopped the process on an input of a wrong length; they now raise an error. All found by the Wycheproof vectors.
 - A configuration that was refused for an unknown field under `keys:`, a client's key grant or a token's `keys:` lost a few bytes of memory each time (found by fuzzing). It matters for `SIGHUP` reloads of a bad file; nothing else read the leak.
 
