@@ -23,6 +23,25 @@ jobs:
           name: junit
           path: build/results/*.xml
 
+  # the Wycheproof vectors (pinned by commit and hash) against the crypto the program uses: valid accepted, invalid refused, decisions for the rest
+  wycheproof:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/release/release.py pins
+      - run: python3 tools/release/release.py toolchain "${RUNNER_TEMP:?}/nim"
+      - run: python3 tools/release/release.py deps "${RUNNER_TEMP:?}/deps"
+      - run: python3 tools/wycheproof/run.py --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: wycheproof
+          path: |
+            build/results/twycheproof.xml
+            build/results/wycheproof-counts.json
+
   # the program of the release and the program of the image are one file, and the same source built twice gives one SHA-256
   reproducible:
     runs-on: ubuntu-latest

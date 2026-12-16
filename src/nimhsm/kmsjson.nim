@@ -100,7 +100,7 @@ proc spki(point: seq[byte]): seq[byte] =
   @[0x30'u8, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48,
     0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00] & point
 
-proc peerPoint(der: seq[byte], point: var seq[byte]): string =
+proc peerPoint*(der: seq[byte], point: var seq[byte]): string =
   ## "" when the DER is a SubjectPublicKeyInfo of a point of P-256; else the reason (the words of hsmgate).
   let pre = spki(@[])
   if der.len == pre.len + 65 and der[0 ..< pre.len] == pre:
