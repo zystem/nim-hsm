@@ -27,14 +27,15 @@ proc newSoftToken*(name: string, files: seq[(string, string)]): SoftToken =
   for (label, path) in files:
     var text = readSecretFile(path, 4096)
     var b: seq[byte]
-    let h = text.strip()
+    var h = text.strip()
     let okHex = fromHex(h, b)
-    wipe(text)
+    wipe(h); wipe(text)               # the key as text, and the copy that strip made
     if not okHex: raise newException(TokenError, path & ": not hexadecimal")
     if b.len != 32: (wipe(b); raise newException(TokenError, path & ": a P-256 key is 64 hex digits"))
     if not p256ValidScalar(b): (wipe(b); raise newException(TokenError, path & ": not a valid P-256 key"))
     result.priv[label] = b
     result.pub[label] = p256Public(b)
+    wipe(b)                           # the table holds its own copy
 
 method point*(t: SoftToken, label: string): seq[byte] =
   if label notin t.pub: raise newException(TokenError, "no key " & label)

@@ -58,4 +58,4 @@ A finding is dropped only by an entry of [tools/ctgrind/known.json](../tools/ctg
 ## Not done yet
 
 - **dudect** (a statistical test of the timing of two input classes, hours of run): to be run on GitHub Actions or Buildbot, never on a laptop. Not started.
-- The test that keys are wiped after use.
+- The test that keys are wiped after use is done: see [wipe.md](wipe.md).
