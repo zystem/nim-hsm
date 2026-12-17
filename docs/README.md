@@ -8,6 +8,7 @@
 | [upgrading.md](upgrading.md) | how-to and reference | what an upgrade is, from hsmgate and between versions |
 | [architecture.md](architecture.md) | explanation | the parts, the path of a request, the trust boundaries |
 | [security-requirements.md](security-requirements.md) | reference | what a user can and cannot expect, in security |
+| [security-policies.md](security-policies.md) | reference | the project's own rules: its secrets, its dependencies, its static findings, its collaborators |
 | [threat-model.md](threat-model.md) | explanation | assets, attackers, what is out of scope, known weaknesses |
 | [assurance-case.md](assurance-case.md) | explanation | why the security requirements are met, with the evidence |
 | [roadmap.md](roadmap.md) | explanation | what is planned and not planned |

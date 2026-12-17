@@ -10,6 +10,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 ### Added (documents)
 - CONTRIBUTING.md, GOVERNANCE.md, CODE_OF_CONDUCT.md, and the pages architecture, roadmap, security requirements, threat model, assurance case, building and upgrading under `docs/`; the OpenSSF Best Practices badge in the README.
 
+### Added (policies)
+- docs/security-policies.md: the rules for the project's own secrets, dependencies, static findings and collaborators (what is done and what is not).
+
 ### Added (tests)
 - The Wycheproof vectors (8242 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS of 2048, 3072 and 4096 bits, ML-KEM-768, HPKE with ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
 - A constant-time check of the crypto under Valgrind (TIMECOP / ctgrind): 17 cases, with a control that must be reported: see [docs/constant-time.md](docs/constant-time.md).

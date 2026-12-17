@@ -121,7 +121,7 @@ Nothing is published yet: [docs/install.md](docs/install.md) says what was run.
 | build it from source | [docs/building.md](docs/building.md) |
 | make and check a release | [docs/releasing.md](docs/releasing.md) |
 | upgrade, or move from hsmgate | [docs/upgrading.md](docs/upgrading.md) |
-| understand the design and the security model | [docs/architecture.md](docs/architecture.md), [docs/security-requirements.md](docs/security-requirements.md), [docs/threat-model.md](docs/threat-model.md), [docs/assurance-case.md](docs/assurance-case.md) |
+| understand the design and the security model | [docs/architecture.md](docs/architecture.md), [docs/security-requirements.md](docs/security-requirements.md), [docs/security-policies.md](docs/security-policies.md), [docs/threat-model.md](docs/threat-model.md), [docs/assurance-case.md](docs/assurance-case.md) |
 | contribute, and know who decides | [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [docs/roadmap.md](docs/roadmap.md) |
 | report a security problem | [SECURITY.md](SECURITY.md) |
 | see what changed | `CHANGELOG.md` |
