@@ -11,6 +11,7 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 - The Wycheproof vectors (4060 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS, ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
 - A constant-time check of the crypto under Valgrind (TIMECOP / ctgrind): 17 cases, with a control that must be reported: see [docs/constant-time.md](docs/constant-time.md).
 - A check that no copy of a secret is left in the memory of the process after an operation (13 cases, with a control that must be found): see [docs/wipe.md](docs/wipe.md).
+- A statistical timing test of the crypto (dudect, our own implementation in Nim), with two controls, a short run on every pull request and a weekly long run on GitHub Actions: see [docs/dudect.md](docs/dudect.md).
 
 ### Changed
 - The Nim compiler comes from the owner's mirror image `ghcr.io/zystem/nim-upstream` by digest, not from a tarball of nim-lang.org. The program built is the same file (SHA-256 checked on the commit `ce28c0b`).

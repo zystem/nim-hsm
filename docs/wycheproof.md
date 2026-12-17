@@ -53,4 +53,4 @@ On the first run, five groups of vectors failed. Each is mended in the code and 
 
 ## Not done yet
 
-The constant-time check under Valgrind is done (see [constant-time.md](constant-time.md)); dudect is the next part of the rule (the wipe check is done: [wipe.md](wipe.md)); see STATUS.md. RSA vectors of other sizes and hashes, ECDSA over SHA-384 and SHA-512, and the `ecies5` HPKE vectors (`hpke_mlkem768_*`) are not run. The PKCS#11 mechanisms were not run against a software token with these vectors.
+The constant-time check under Valgrind is done (see [constant-time.md](constant-time.md)); the timing test is in [dudect.md](dudect.md) and the wipe check in [wipe.md](wipe.md). RSA vectors of other sizes and hashes, ECDSA over SHA-384 and SHA-512, and the `ecies5` HPKE vectors (`hpke_mlkem768_*`) are not run. The PKCS#11 mechanisms were not run against a software token with these vectors.

@@ -1,0 +1,41 @@
+name: dudect (long run)
+# A statistical test of the timing of the crypto (docs/dudect.md): each case is timed for hours on two classes of input, in a random order,
+# once a week and on demand, never on a laptop. The verdict is JUnit XML (build/results/tdudect.xml) and the hours that the programs
+# measured themselves (build/results/dudect-counts.json), kept as artifacts. A case with |t| above 10 is a fault: mend the code, never
+# raise the threshold. The two controls (an early-exit comparison, which must show a leak, and a null case, which must not) run in every job.
+on:
+  schedule:
+    - cron: '23 4 * * 3'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: seconds of measurement for each case
+        default: '3600'
+permissions: read-all
+jobs:
+  dudect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ct-equal, hmac-sha256, hkdf-sha256, aes-gcm-seal, xchacha20-poly1305-seal, p256-public, p256-ecdh, ecdsa-sign, mlkem-decaps, mlkem-keygen]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/release/release.py pins
+      - run: python3 tools/release/release.py toolchain "${RUNNER_TEMP:?}/nim"
+      - run: python3 tools/release/release.py deps "${RUNNER_TEMP:?}/deps"
+      - run: python3 tools/dudect/run.py --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps" --seconds "${DUDECT_SECONDS:?}" --cases "${DUDECT_CASE:?}"
+        env:
+          DUDECT_SECONDS: ${{ inputs.seconds || '3600' }}
+          DUDECT_CASE: ${{ matrix.case }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dudect-${{ matrix.case }}
+          path: |
+            build/results/tdudect.xml
+            build/results/dudect-counts.json
+          retention-days: 90

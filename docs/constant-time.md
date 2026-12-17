@@ -1,6 +1,6 @@
 # Constant-time check (TIMECOP / ctgrind)
 
-Reference, and how to run it. It tests that the crypto nim-hsm uses does not branch on a secret and does not index memory by a secret. It does not measure time: that is the statistical test (dudect), which is not done yet (see "Not done yet").
+Reference, and how to run it. It tests that the crypto nim-hsm uses does not branch on a secret and does not index memory by a secret. It does not measure time: that is the statistical test, see [dudect.md](dudect.md).
 
 ```bash
 python3 tools/ctgrind/run.py
@@ -54,8 +54,3 @@ A finding is dropped only by an entry of [tools/ctgrind/known.json](../tools/ctg
 - `aesGcmOpen` and `xchachaOpen` with a secret key: they branch on whether the tag matches. That verdict is the output (the caller learns "refused"), so Valgrind cannot tell it from a leak. The comparison itself is the code of `ctEqual`'s kind (`diff = diff or …`, one branch after the loop). Not run.
 - The program as a whole (the Nim code of the service). Only the crypto wrappers are run.
 - amd64 only. arm64 not run.
-
-## Not done yet
-
-- **dudect** (a statistical test of the timing of two input classes, hours of run): to be run on GitHub Actions or Buildbot, never on a laptop. Not started.
-- The test that keys are wiped after use is done: see [wipe.md](wipe.md).
