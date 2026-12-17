@@ -2,7 +2,7 @@
 ## refused with 503. Port of internal/audit: the file (mode 0640, rotation by size, fsync with the directory, the end of a cut
 ## line repaired, reopened on SIGHUP) and the time limit of a write: a reader of standard output that stopped reading, or a
 ## disk that does not answer, makes the calls fail instead of hanging.
-import std/[locks, posix, times, os, strutils, monotimes]
+import std/[locks, posix, times, os, monotimes]
 import ./util
 
 type

@@ -1,6 +1,6 @@
 ## The admin socket: a unix socket of mode 0600 with GET /status, POST /unlock and GET /metrics
 ## (api/admin.yaml of hsmgate). The only door is the file mode of the socket.
-import std/[net, nativesockets, posix, os, strutils, tables, algorithm, atomics, json]
+import std/[net, nativesockets, posix, os, tables, algorithm, atomics, json]
 import ./[http, http1, transit, backend, audit, util, pkcs11tok]
 
 type Admin* = ref object

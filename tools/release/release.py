@@ -194,6 +194,15 @@ def pins_check(_):
     print("the Nim image is the same in pins.json and the Dockerfiles")
 
 
+# the compiler warnings that are errors in every build (Nim has no switch for all of them, only one by name); a name the
+# compiler does not know fails the build, so the list cannot rot in silence. A new warning of the compiler that is not
+# in the list is shown by the build and has to be added here: docs/building.md
+WARNINGS_AS_ERRORS = ["UnusedImport", "Deprecated", "UnreachableCode", "UnreachableElse", "ResultShadowed", "CaseTransition",
+                      "CycleCreated", "TypelessParam", "BareExcept", "ObservableStores", "UnsafeDefault", "UnsafeSetLen",
+                      "UseBase", "GcUnsafe", "EachIdentIsTuple", "StmtListLambda", "ImplicitTemplateRedefinition",
+                      "IgnoredSymbolInjection", "Uninit", "UnknownMagic", "RedefinitionOfLabel", "SmallLshouldNotBeUsed"]
+
+
 def build(a):
     out = pathlib.Path(need(a.out, "--out")).resolve()
     version = need(a.version, "--version")
@@ -210,6 +219,7 @@ def build(a):
     env["SOURCE_DATE_EPOCH"] = "0"
     # one command line for every build; -ffile-prefix-map keeps the build folder out of the program; the stamp of the VCS is not used
     run(["nim", "c", "--hints:off", "--noNimblePath", "-d:release", "-d:nimhsmVersion=" + version, "-d:nimhsmCommit=" + commit,
+         *["--warningAsError:%s:on" % w for w in WARNINGS_AS_ERRORS],
          "--nimcache:" + str(cache),
          "--passC:-ffile-prefix-map=%s=/src" % ROOT, "--passC:-ffile-prefix-map=%s=/deps" % depsdir, "--passC:-fPIE", "--passC:-fno-ident",
          "--passL:-pie", "--passL:-s", "--passL:-Wl,-z,relro,-z,now,--build-id=none",

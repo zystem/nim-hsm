@@ -1,7 +1,7 @@
 ## The commands that are clients: encrypt, decrypt (the Transit API with a client certificate), ping, unlock.
 ## Port of cmd/hsmgate/client.go, ping.go and main.go of hsmgate.
-import std/[os, strutils, tables, json, options, algorithm, times, terminal, posix, sets, net, nativesockets]
-import ./[flags, httpsclient, b64, util, ecies]
+import std/[os, strutils, tables, json, algorithm, times, terminal, posix, sets, net, nativesockets]
+import ./[flags, httpsclient, b64, util]
 
 const prog = "nimhsm"
 

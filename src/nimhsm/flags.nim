@@ -1,6 +1,6 @@
 ## Command-line flags the way Go's flag package reads them: -name value, -name=value, --name, a bool as -name or -name=true,
 ## the flags end at the first argument that is not one, or at --. A list flag may be repeated and takes commas.
-import std/[tables, strutils, sets, options]
+import std/[tables, strutils, sets]
 
 type
   FlagKind* = enum fkString, fkBool, fkList

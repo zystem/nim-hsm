@@ -1,6 +1,6 @@
 ## nim-hsm: hsmgate written again in Nim. Commands: serve, check, version.
 import std/[os, strutils, posix, atomics]
-import nimhsm/[config, app, server, backend, audit, admin, transit, cli]
+import nimhsm/[config, app, server, admin, cli]
 
 const usage = """nim-hsm: a policy-checked door in front of a key token (hsmgate, in Nim).
 
