@@ -1,6 +1,6 @@
 ## The operations the key-service faces share (internal/kmsops of hsmgate): judge a request against the policy, then do it
 ## on the token. A failure is an OpsError; each face puts it into its own words.
-import std/[tables, strutils, algorithm]
+import std/[strutils, algorithm]
 import ./[config, backend, keyops, policy, gate, ecies, crypto, util, transit]
 
 type

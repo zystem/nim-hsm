@@ -1,8 +1,8 @@
 ## The listener: TLS 1.3 with a required client certificate (or plain HTTP on a loopback address
 ## for one fixed client), one thread per connection, HTTP/1.1 keep-alive.
-import std/[net, nativesockets, posix, os, strutils, atomics, tables, options]
+import std/[net, nativesockets, posix, os, strutils, atomics]
 import bearssl_tls, bearssl_tls/peerid
-import ./[config, http, http1, transit, util, kmsjson, kmsrest]
+import ./[config, http, http1, transit, kmsjson, kmsrest]
 
 type
   Server* = ref object

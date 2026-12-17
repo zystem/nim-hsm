@@ -1,7 +1,7 @@
 ## The REST face (docs/specs/kms-rest.md): the REST API of a cloud key vault the way its client libraries speak it, JSON over
 ## HTTPS with a bearer token from an OAuth 2.0 token endpoint of the face. Port of internal/face/kmsrest.
-import std/[json, tables, strutils, options, times, locks, parseutils]
-import ./[config, backend, keyops, policy, audit, gate, ecies, crypto, http, b64, util, creds, transit, jwt, ops, kmsjson]
+import std/[json, tables, strutils, options, times, parseutils]
+import ./[config, audit, ecies, crypto, http, b64, util, creds, transit, jwt, ops, kmsjson]
 
 const
   faceName = "kmsrest"

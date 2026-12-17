@@ -30,6 +30,8 @@ python3 tools/release/release.py test                 # the unit tests with them
 python3 tools/release/release.py repro                # the program built twice from nothing: one SHA-256
 ```
 
+The build also **fails on a compiler warning**: `WARNINGS_AS_ERRORS` in `tools/release/release.py` lists the warnings (by the compiler's names) that are errors in every build. Nim has no switch for all warnings, so a new warning of a compiler update that is not in the list is only shown, and has to be added to the list by hand. The program builds with none on 2026-12-17 (Nim 2.4.0, amd64).
+
 The build is **repeatable**: the same source built twice gives one file (the CI job `reproducible` checks it on every change; the SHA-256 of version 0.1.0 at the commit `ce28c0b` is `44d15dd4f3df9125958fec51248e631f3771c92fc7fe0f75307c85b16a0be4c5`).
 
 ## Quick start for a developer

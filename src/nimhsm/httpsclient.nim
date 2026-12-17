@@ -1,7 +1,6 @@
 ## A small HTTPS client for the commands: TLS 1.3 with a client certificate, ALPN http/1.1, one request on one connection.
-import std/[net, nativesockets, posix, strutils, tables, options]
+import std/[net, nativesockets, posix, strutils, tables]
 import bearssl_tls
-import ./[ecies]
 
 ## What the commands offer as ALPN. None for now: nim-hsm's own server takes part in no ALPN (its TLS library refuses a client without
 ## ALPN once a list is set), and a client that offers http/1.1 fails against it ("peer did not negotiate ALPN"). When hsmgate PR 167 is merged

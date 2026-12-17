@@ -1,8 +1,8 @@
 ## A JWT signed by a client with RSA (RS256, and PS256 where a face asks for it), the reading of an RSA public key
 ## from a PEM file, and the table of access tokens a service gives (internal/oauth of hsmgate).
-import std/[json, strutils, tables, locks, algorithm, base64, times, options, os]
+import std/[json, strutils, tables, locks, algorithm, base64, options]
 import bearssl/abi/[bearssl_rsa, bearssl_hash, consttypes]
-import ./[crypto, util, config, ecies]
+import ./[crypto, ecies]
 
 type
   RsaPub* = ref object

@@ -17,6 +17,7 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 - A statistical timing test of the crypto (dudect, our own implementation in Nim), with two controls, a short run on every pull request and a weekly long run on GitHub Actions: see [docs/dudect.md](docs/dudect.md).
 
 ### Changed
+- The release build makes 22 compiler warnings errors (`WARNINGS_AS_ERRORS` in `tools/release/release.py`), and the 25 unused imports that it showed are removed.
 - The HPKE key schedule of `ecies5` takes the suite as parameters (`hpkeKeySchedule`), so that the Wycheproof vectors of HPKE run through it; the sealed text is unchanged (the tests of `ecies5` pass).
 - The Nim compiler comes from the owner's mirror image `ghcr.io/zystem/nim-upstream` by digest, not from a tarball of nim-lang.org. The program built is the same file (SHA-256 checked on the commit `ce28c0b`).
 

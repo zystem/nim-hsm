@@ -1,6 +1,6 @@
 ## Putting the parts together: tokens, policy, audit, gate, the Transit face; start, check, reload.
-import std/[tables, algorithm, strutils, os, posix, atomics]
-import ./[config, backend, keyops, policy, audit, gate, transit, ecies, server, http, creds, pkcs11tok, util, metrics, jwt, kmsrest]
+import std/[tables, algorithm, strutils, os, posix]
+import ./[config, backend, keyops, policy, audit, gate, transit, ecies, server, creds, pkcs11tok, util, metrics, jwt, kmsrest]
 
 # set by -d:nimhsmVersion=0.1.0 -d:nimhsmCommit=<sha> in a release build (tools/release/release.py build); a build that was not made for a release says dev / unknown
 const ProgramVersion* {.strdefine: "nimhsmVersion".} = "dev"
