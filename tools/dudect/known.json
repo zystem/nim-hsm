@@ -1,0 +1,9 @@
+{
+  "about": "Cases that are known to show a time difference that is public by design. The run still measures them and prints |t|; the case passes only while it shows the difference (|t| above 10), so an entry that no longer shows it is stale and fails the run, and the difference cannot grow into something else unseen: the entry says what it is.",
+  "entries": [
+    {
+      "case": "mlkem-keygen",
+      "why": "The key is generated from a seed d. The public matrix is sampled from rho, the first half of the hash of d, by rejection sampling, so the time follows rho. rho is published in the encapsulation key, so the time tells what the public key tells. A fixed seed against random seeds is therefore always different, and what is NOT tested here is any dependence on the rest of the seed (the secret vector). tests/ctgrind/ has the same finding for the branches (mlk_rej_uniform_c)."
+    }
+  ]
+}
