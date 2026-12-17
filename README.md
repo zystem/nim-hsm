@@ -1,5 +1,7 @@
 # nim-hsm
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18316/badge)](https://www.bestpractices.dev/projects/18316)
+
 A policy-checked network door in front of a key token: [hsmgate](https://github.com/zystem/hsmgate) written again in Nim.
 
 Private keys stay on a smart card, an HSM, or (for tests) in files. Only clients whose certificate comes from your CA may use them, each for the keys, operations and contexts the policy gives it. Every decision is written to an audit log before the answer goes out. The goal is the same wire behaviour as hsmgate (Transit API, KMS-JSON, REST); `STATUS.md` says what was compared and what was not.
@@ -116,7 +118,12 @@ Nothing is published yet: [docs/install.md](docs/install.md) says what was run.
 |---|---|
 | know what it is and how it differs from hsmgate | `SPEC.md`, `STATUS.md` |
 | install it | [docs/install.md](docs/install.md) |
-| build and release it | [docs/releasing.md](docs/releasing.md) |
+| build it from source | [docs/building.md](docs/building.md) |
+| make and check a release | [docs/releasing.md](docs/releasing.md) |
+| upgrade, or move from hsmgate | [docs/upgrading.md](docs/upgrading.md) |
+| understand the design and the security model | [docs/architecture.md](docs/architecture.md), [docs/security-requirements.md](docs/security-requirements.md), [docs/threat-model.md](docs/threat-model.md), [docs/assurance-case.md](docs/assurance-case.md) |
+| contribute, and know who decides | [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [docs/roadmap.md](docs/roadmap.md) |
+| report a security problem | [SECURITY.md](SECURITY.md) |
 | see what changed | `CHANGELOG.md` |
 
 License: MIT.
