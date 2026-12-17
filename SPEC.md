@@ -90,6 +90,7 @@ A difference goes in this table **before** it is built: what, why, which test sh
 | After a reload, a connection already open keeps the TLS configuration (and CA) it was made with | the library fixes a configuration per connection; hsmgate re-verifies each request against the current CA | to add: the test of `transit.md` section 1 |
 | No ALPN is negotiated on the Transit listener, and the gRPC face cannot share it | hsmgate's own client sends no ALPN; the TLS library refuses a client without ALPN once it has an ALPN list, on purpose (a defence against ALPACA), and its owner dropped the request for another mode (2026-12-14). So one listener cannot serve HTTP/1.1 clients that send no ALPN and gRPC clients. A gRPC face, if built, needs a listener of its own (`h2` only): a difference from hsmgate that is not yet decided | `tools/cross-test.py` (Transit); gRPC not built |
 | `require_fips: true` is refused at load (also by `check`) | no FIPS 140-3 module ([What it will not do](#what-it-will-not-do-and-says-so)) | `tests/tconfig.nim` |
+| An RSA public key of more than 4096 bits for the bearer tokens is refused when it is read | BearSSL's verification takes a modulus of at most 4096 bits (`BR_MAX_RSA_SIZE`); a longer key was refused at every request without a reason. hsmgate's Go code may take it (not checked) | `tests/tcrypto.nim`, and the Wycheproof run (the 8192-bit vectors are refused) |
 
 ## Post-quantum
 
