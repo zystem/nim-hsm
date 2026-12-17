@@ -91,6 +91,15 @@ proc rsaFromCert(der: seq[byte]): RsaPub =
   if not readTlv(t, tag, content) or tag != 0x30: return nil
   rsaFromSpki(t.b[start ..< t.pos])
 
+const RsaMaxBits* = 4096         ## BearSSL's own limit (BR_MAX_RSA_SIZE): a longer modulus is refused by every verification, so it is refused at the start
+
+proc rsaBits*(p: RsaPub): int =
+  var top = 0
+  if p.n.len > 0:
+    var x = int(p.n[0])
+    while x > 0: (inc top; x = x shr 1)
+  (p.n.len - 1) * 8 + top
+
 proc readRsaPublic*(path: string): RsaPub =
   ## An RSA public key (PKIX or PKCS#1) or a certificate, of 2048 bits or more; raises with the reason.
   var text = readFile(path)
@@ -112,12 +121,10 @@ proc readRsaPublic*(path: string): RsaPub =
   of "RSA PUBLIC KEY": pub = rsaFromPkcs1(der)
   of "CERTIFICATE": pub = rsaFromCert(der)
   else: discard
-  var top = 0
-  if pub != nil:
-    var x = int(pub.n[0])
-    while x > 0: (inc top; x = x shr 1)
-  if pub == nil or (pub.n.len - 1) * 8 + top < 2048:
+  if pub == nil or rsaBits(pub) < 2048:
     raise newException(IOError, "an RSA public key of 2048 bits or more is needed")
+  if rsaBits(pub) > RsaMaxBits:
+    raise newException(IOError, "an RSA public key of " & $RsaMaxBits & " bits or less is needed (the limit of BearSSL's verification)")
   pub
 
 proc pubDer*(p: RsaPub): seq[byte] = p.n & p.e      # a name of the key for a stamp, not a standard encoding

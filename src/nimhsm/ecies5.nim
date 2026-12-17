@@ -41,7 +41,7 @@ proc bytesOf(s: string): seq[byte] =
 
 proc be16(x: uint16): seq[byte] = @[byte(x shr 8), byte(x and 255)]
 
-proc suiteId(): seq[byte] = bytesOf("HPKE") & be16(kemId) & be16(kdfId) & be16(aeadId)
+proc suiteId(kem, aead: uint16): seq[byte] = bytesOf("HPKE") & be16(kem) & be16(kdfId) & be16(aead)
 
 proc hkdfExtract(salt, ikm: seq[byte]): seq[byte] =
   hmac(hkSha256, (if salt.len == 0: newSeq[byte](32) else: salt), ikm)
@@ -55,22 +55,28 @@ proc hkdfExpand(prk, info: seq[byte], length: int): seq[byte] =
     inc counter
   result.setLen length
 
-proc labeledExtract(salt: seq[byte], label: string, ikm: seq[byte]): seq[byte] =
-  hkdfExtract(salt, bytesOf("HPKE-v1") & suiteId() & bytesOf(label) & ikm)
+proc labeledExtract(suite, salt: seq[byte], label: string, ikm: seq[byte]): seq[byte] =
+  hkdfExtract(salt, bytesOf("HPKE-v1") & suite & bytesOf(label) & ikm)
 
-proc labeledExpand(prk: seq[byte], label: string, info: seq[byte], length: int): seq[byte] =
-  hkdfExpand(prk, be16(uint16(length)) & bytesOf("HPKE-v1") & suiteId() & bytesOf(label) & info, length)
+proc labeledExpand(suite, prk: seq[byte], label: string, info: seq[byte], length: int): seq[byte] =
+  hkdfExpand(prk, be16(uint16(length)) & bytesOf("HPKE-v1") & suite & bytesOf(label) & info, length)
 
 proc kemSharedSecret(ssPq, ssT, ctT, ekT: seq[byte]): seq[byte] =
   @(sha3_256(ssPq & ssT & ctT & ekT & bytesOf(kemLabel)))
 
-proc keySchedule(sharedSecret, info: seq[byte]): (seq[byte], seq[byte]) =
-  ## (key, base_nonce) of the base mode with no PSK
-  let pskIdHash = labeledExtract(@[], "psk_id_hash", @[])
-  let infoHash = labeledExtract(@[], "info_hash", info)
+proc hpkeKeySchedule*(sharedSecret, info: seq[byte], kem, aead: uint16, keyLen: int): (seq[byte], seq[byte]) =
+  ## (key, base_nonce) of the base mode with no PSK, RFC 9180 section 5.1, for the suite (kem, HKDF-SHA256, aead). The program uses its own hybrid
+  ## KEM and AES-256-GCM (`keySchedule`); the parameters are here so that the Wycheproof vectors of HPKE with the ML-KEM-768 KEM (id 0x0041)
+  ## run through this same code.
+  let suite = suiteId(kem, aead)
+  let pskIdHash = labeledExtract(suite, @[], "psk_id_hash", @[])
+  let infoHash = labeledExtract(suite, @[], "info_hash", info)
   let ksContext = @[0'u8] & pskIdHash & infoHash
-  let secret = labeledExtract(sharedSecret, "secret", @[])
-  (labeledExpand(secret, "key", ksContext, 32), labeledExpand(secret, "base_nonce", ksContext, 12))
+  let secret = labeledExtract(suite, sharedSecret, "secret", @[])
+  (labeledExpand(suite, secret, "key", ksContext, keyLen), labeledExpand(suite, secret, "base_nonce", ksContext, 12))
+
+proc keySchedule(sharedSecret, info: seq[byte]): (seq[byte], seq[byte]) =
+  hpkeKeySchedule(sharedSecret, info, kemId, aeadId, 32)
 
 proc publicKey*(pq: openArray[byte], p256Point: openArray[byte]): seq[byte] = @pq & @p256Point
 

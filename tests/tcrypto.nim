@@ -1,6 +1,6 @@
 import ./testlib
-import std/[unittest]
-import ../src/nimhsm/[crypto, ecies]
+import std/[unittest, os, base64, strutils]
+import ../src/nimhsm/[crypto, ecies, jwt]
 
 # Regression tests of the faults that the Wycheproof vectors found (tests/wycheproof, tools/wycheproof/run.py).
 suite "crypto":
@@ -49,3 +49,35 @@ suite "p256Mul without a branch on the secret":
     let r = p256Mul(bad, priv)
     check not r[0]
     check r[1] == default(array[32, byte])
+
+suite "RSA public keys of the bearer tokens":
+  proc pkcs1Pem(bits: int): string =
+    ## "RSA PUBLIC KEY": SEQUENCE { INTEGER n, INTEGER e } with n = 2^(bits-1) (not a real modulus: the loader only reads it)
+    let nlen = bits div 8 + 1                       # one more byte for the 0 in front of a top bit that is set
+    var n = newSeq[byte](nlen)
+    n[1] = 0x80
+    proc len2(x: int): seq[byte] = @[0x82'u8, byte(x shr 8), byte(x and 255)]
+    let nTlv = @[0x02'u8] & len2(nlen) & n
+    let eTlv = @[0x02'u8, 0x03, 0x01, 0x00, 0x01]
+    let body = nTlv & eTlv
+    let der = @[0x30'u8] & len2(body.len) & body
+    "-----BEGIN RSA PUBLIC KEY-----\n" & encode(cast[string](der)) & "\n-----END RSA PUBLIC KEY-----\n"
+
+  proc loads(bits: int): string =
+    ## "" when the key is taken, else the reason
+    let f = getTempDir() / ("nimhsm-rsa-" & $bits & ".pem")
+    writeFile(f, pkcs1Pem(bits))
+    defer: removeFile f
+    try:
+      let k = readRsaPublic(f)
+      doAssert rsaBits(k) == bits
+      ""
+    except IOError as e: e.msg
+
+  test "the size of a key: 2048 to 4096 bits are taken, others are refused with the reason":
+    check RsaMaxBits == 4096
+    check loads(2048) == ""
+    check loads(4096) == ""
+    check "2048 bits or more" in loads(2040)
+    check "4096 bits or less" in loads(4104)
+    check "4096 bits or less" in loads(8192)

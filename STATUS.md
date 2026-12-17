@@ -172,7 +172,7 @@ At the request of the CiNim session and the owner, the compiler is taken from `g
 ## Wycheproof vectors (2026-12-16)
 
 Rule from the owner's CLAUDE.md ("Cryptography: Wycheproof vectors and constant-time tests"). Done: `tools/wycheproof/run.py` runs 4060 vectors of the pinned commit `cb2308fa…` against the crypto of the program; 0 failed, 389 skipped with reasons, 231 `acceptable` ones refused and 1 accepted by a recorded decision (docs/wycheproof.md). It found three faults, mended with tests in `tests/tcrypto.nim`: HKDF with a too large output, a non-canonical DER encoding of an ECDSA signature accepted, an assertion on an ML-KEM input of a wrong length. Run on amd64 only; the new CI job `wycheproof` has not run on GitHub; the hsmgate conformance suite was not re-run after the stricter ECDSA check.
-Not done: vectors of other RSA sizes, SHA-384/512 ECDSA and the `hpke_mlkem768_*` vectors for `ecies5`, the PKCS#11 mechanisms against a software token.
+Not done: the PKCS#11 mechanisms against a software token with these vectors.
 
 ## Constant-time check (2026-12-17)
 
@@ -185,3 +185,7 @@ Not done: vectors of other RSA sizes, SHA-384/512 ECDSA and the `hpke_mlkem768_*
 ## dudect (2026-12-17)
 
 `tools/dudect/run.py`, our own implementation of the method in `tests/dudect/tdudect.nim`. A local run of 45 seconds per case on amd64 (13th Gen Intel Core i9-13900HX, gcc, release flags; 0.151 hours measured by the programs): 10 cases, none of them above |t| 2.2, except `mlkem-keygen` (|t| 380, the known difference: the public matrix is sampled from rho, in tools/dudect/known.json). Controls: `leaky-equal` |t| 22695, `null` |t| 0.58. The first design of `mlkem-decaps` (two different keys) showed |t| 13.6 because rho differs between keys; it now compares the right `dk` against another one under the same public part (|t| 1.0). **The long run (hours, GitHub Actions, `.github/workflows/dudect.yml`) has not run yet**: a run of 45 seconds proves nothing about a small leak. Not run: arm64, `aesGcmOpen`/`xchachaOpen`, the Nim code of the service. With this the list of the cryptography rule of the owner's CLAUDE.md is done except the vectors listed above.
+
+## More Wycheproof vectors (2026-12-17)
+
+`tools/wycheproof/run.py` now has 38 cases and 8242 vectors (was 18 and 4060): RSA of 3072 and 4096 bits (RS256, PS256), RSA of 8192 bits and the signatures made with SHA-384 and SHA-512 (all must be refused), ECDSA P-256 made with SHA-512 (refused), and HPKE with ML-KEM-768 (decrypt, encap; the sequences and the ChaCha20-Poly1305 ones skipped with reasons). 0 failed on amd64; 3776 skipped, each with its reason in docs/wycheproof.md. It found a limit: a key above 4096 bits is refused by BearSSL at every request, now refused when read, with the reason (written in SPEC.md "What will differ"). The key schedule of `ecies5` takes the suite as parameters so that the HPKE vectors run through it; `tests/tecies5.nim` unchanged and passing. **The hybrid KEM of `ecies5` (id 0x0050) has no Wycheproof vectors; its combiner is checked only against Go's `crypto/hpke` (`tests/tecies5.nim` opens Go's texts, `tools/cross-ecies5.py` has Go open ours; both re-run 2026-12-17 after the change: 9 cases pass, 5 lines of Go's check, 0 not as wanted).** Not run: the CI job on GitHub with the new files, arm64, the hsmgate conformance suite.

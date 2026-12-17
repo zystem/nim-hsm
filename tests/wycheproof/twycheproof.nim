@@ -7,7 +7,7 @@
 ##   python3 tools/wycheproof/run.py
 import ../testlib
 import std/[json, os, strutils, tables, unittest, algorithm]
-import ../../src/nimhsm/[crypto, ecies, jwt, kmsjson]
+import ../../src/nimhsm/[crypto, ecies, ecies5, jwt, kmsjson]
 
 type
   Verdict = enum vAccept, vRefuse, vSkip, vFail
@@ -167,7 +167,38 @@ proc rsaOf(alg: string): Handler =
     let pub = rsaFromSpki(hx(g, "publicKeyDer"))
     if pub == nil: return fail("the key of the group is not taken")
     let msg = hx(t, "msg")
-    accepted(rsaVerify(pub, alg, cast[string](msg), hx(t, "sig")))
+    let ok = rsaVerify(pub, alg, cast[string](msg), hx(t, "sig"))
+    if rsaBits(pub) > RsaMaxBits:      # BearSSL's limit: the program refuses the key when it reads it, and the verification refuses it too
+      if ok: return fail("a key of " & $rsaBits(pub) & " bits was used")
+      return skip("an RSA key above " & $RsaMaxBits & " bits is refused by the program (BearSSL's limit); the verification refuses it as well")
+    accepted(ok)
+
+proc flagsOf(t: JsonNode): seq[string] =
+  for f in t["flags"]: result.add f.getStr
+
+# a signature made with another hash than the one the program offers must be refused (an algorithm that is not offered is told, with the count, as skipped)
+proc rsaOtherHash(alg: string): Handler =
+  result = proc(g, t: JsonNode): Outcome =
+    let pub = rsaFromSpki(hx(g, "publicKeyDer"))
+    if pub == nil: return fail("the key of the group is not taken")
+    if rsaVerify(pub, alg, cast[string](hx(t, "msg")), hx(t, "sig")):
+      # the vectors of the flag WrongHash are signatures of the SHA-256 digest of the message (the hash of the file is not): taking those as SHA-256 is right
+      if "WrongHash" in flagsOf(t):
+        return skip("a vector whose signature is made with SHA-256 (the flag WrongHash names the hash of the file): taken as " & alg & ", as it must be")
+      return fail("a signature made with " & g["sha"].getStr & " was taken as " & alg)
+    skip("the program verifies " & alg & " only (SHA-256); this signature was refused, as it must be")
+
+proc ecdsaOtherHash(isDer: bool): Handler =
+  result = proc(g, t: JsonNode): Outcome =
+    var point: seq[byte]
+    if peerPoint(hx(g, "publicKeyDer"), point) != "": return fail("the key of the group is not taken")
+    var sig = hx(t, "sig")
+    if not isDer:
+      if sig.len != 64: return skip("the program offers ECDSA_SHA_256 only; a value that is not r||s of 64 bytes is refused")
+      sig = rawToDer(sig)
+    if ecdsaVerifyDer(point, sha256(hx(t, "msg")), sig):
+      return fail("a signature made with " & g["sha"].getStr & " was taken as ECDSA_SHA_256")
+    skip("the program offers ECDSA_SHA_256 only (a digest of 32 bytes); this signature was refused, as it must be")
 
 # ---------------------------------------------------------------- ML-KEM-768
 
@@ -190,6 +221,46 @@ proc mlkemKeygen(g, t: JsonNode): Outcome =
 proc mlkemSemi(g, t: JsonNode): Outcome =
   accepted(mlkemDecaps(hx(t, "dk"), hx(t, "c")) == hx(t, "K"))
 
+# ---------------------------------------------------------------- HPKE with the ML-KEM-768 KEM (the key schedule and the ML-KEM of `ecies5`)
+## The vectors are of RFC 9180 base mode with the KEM id 0x0041 (ML-KEM-768 alone) and HKDF-SHA256. The program's own suite is the hybrid KEM 0x0050 with AES-256-GCM, for which
+## there are no vectors: what runs here is the code they share (`hpkeKeySchedule`, the ML-KEM wrappers, AES-GCM), not the combiner of the hybrid KEM.
+
+proc hpkeAead(g: JsonNode): (bool, int) =
+  ## (is it one the program has, the key length): AES-128-GCM (id 1) and AES-256-GCM (id 2) yes; ChaCha20-Poly1305 (id 3) no, the program has XChaCha20-Poly1305
+  case g["aeadId"].getInt
+  of 1: (true, 16)
+  of 2: (true, 32)
+  else: (false, 0)
+
+proc hpkeDecrypt(g, t: JsonNode): Outcome =
+  let (known, keyLen) = hpkeAead(g)
+  if not known: return skip("ChaCha20-Poly1305 with a 12-byte nonce: the program has XChaCha20-Poly1305 only")
+  let (ek, sk) = mlkemKeyFromSeed(hx(t, "skRm"))
+  if ek != hx(t, "pkRm"): return fail("the key made from the seed is not the vector's")
+  let enc = hx(t, "enc")
+  if enc.len != MlkemCtLen: return (vRefuse, "")                 # SetupBaseR refuses an encapsulation of another length
+  let ss = mlkemDecaps(sk, enc)
+  let (key, nonce) = hpkeKeySchedule(ss, hx(t, "info"), uint16(g["kemId"].getInt), uint16(g["aeadId"].getInt), keyLen)
+  var plain: seq[byte]
+  if not aesGcmOpen(key, nonce, hx(t, "aad"), hx(t, "ct"), plain): return (vRefuse, "")
+  if t.hasKey("pt") and plain != hx(t, "pt"): return fail("opened to another plaintext")
+  (vAccept, "")
+
+proc hpkeEncap(g, t: JsonNode): Outcome =
+  let (known, keyLen) = hpkeAead(g)
+  if not known: return skip("ChaCha20-Poly1305 with a 12-byte nonce: the program has XChaCha20-Poly1305 only")
+  let pk = hx(t, "pkRm")
+  if not mlkemCheckPublic(pk): return (vRefuse, "")              # a key that is the wrong length or has a coefficient not below q
+  let (enc, ss) = mlkemEncaps(pk, hx(t, "ikmE"))
+  let (key, nonce) = hpkeKeySchedule(ss, hx(t, "info"), uint16(g["kemId"].getInt), uint16(g["aeadId"].getInt), keyLen)
+  let ct = aesGcmSeal(key, nonce, hx(t, "aad"), hx(t, "pt"))
+  if enc != hx(t, "enc"): return fail("the encapsulation is not the vector's")
+  if ct != hx(t, "ct"): return fail("the sealed text is not the vector's")
+  (vAccept, "")
+
+proc hpkeSequence(g, t: JsonNode): Outcome =
+  skip("the program seals one message for each encapsulation (sequence number 0), so it has no sequence logic to test; the first message of a sequence is the single-shot case above")
+
 # ---------------------------------------------------------------- decisions of the `acceptable` vectors
 
 let strictEncoding: Table[string, Decision] = block:
@@ -201,6 +272,10 @@ let strictEncoding: Table[string, Decision] = block:
             "AdditionChain", "CVE-2017-8932", "Normal", "InvalidCurveAttack"]:
     d[f] = (false, "the program takes only the DER SubjectPublicKeyInfo of an uncompressed P-256 point with the named curve (and a raw uncompressed point): any other encoding is refused")
   d
+
+let hpkeDecisions: Table[string, Decision] = {
+  "LongInfo": (true, "info of 1024 bytes: HKDF has no limit that this length reaches, and the program does not impose one"),
+}.toTable
 
 let rsaDecisions: Table[string, Decision] = {
   "MissingNull": (true, "BearSSL takes a DigestInfo with no NULL parameter: the padding and the hash are still checked in full, so nothing can be forged; the other form (with NULL) is the one it checks first"),
@@ -222,6 +297,23 @@ runFile("ecdsa-p256-sha256-der", "ecdsa_secp256r1_sha256_test.json", ecdsaDer)
 runFile("ecdsa-p256-sha256-p1363", "ecdsa_secp256r1_sha256_p1363_test.json", ecdsaP1363)
 runFile("rsa-pkcs1-2048-sha256", "rsa_signature_2048_sha256_test.json", rsaOf("RS256"), rsaDecisions)
 runFile("rsa-pss-2048-sha256", "rsa_pss_2048_sha256_mgf1_32_test.json", rsaOf("PS256"))
+runFile("rsa-pkcs1-3072-sha256", "rsa_signature_3072_sha256_test.json", rsaOf("RS256"), rsaDecisions)
+runFile("rsa-pkcs1-4096-sha256", "rsa_signature_4096_sha256_test.json", rsaOf("RS256"), rsaDecisions)
+runFile("rsa-pkcs1-8192-sha256", "rsa_signature_8192_sha256_test.json", rsaOf("RS256"), rsaDecisions)
+runFile("rsa-pss-3072-sha256", "rsa_pss_3072_sha256_mgf1_32_test.json", rsaOf("PS256"))
+runFile("rsa-pss-4096-sha256", "rsa_pss_4096_sha256_mgf1_32_test.json", rsaOf("PS256"))
+for (label, file) in [("rsa-pkcs1-2048-sha384", "rsa_signature_2048_sha384_test.json"), ("rsa-pkcs1-2048-sha512", "rsa_signature_2048_sha512_test.json"),
+                      ("rsa-pkcs1-3072-sha384", "rsa_signature_3072_sha384_test.json"), ("rsa-pkcs1-3072-sha512", "rsa_signature_3072_sha512_test.json"),
+                      ("rsa-pkcs1-4096-sha384", "rsa_signature_4096_sha384_test.json"), ("rsa-pkcs1-4096-sha512", "rsa_signature_4096_sha512_test.json")]:
+  runFile(label & "-refused", file, rsaOtherHash("RS256"))
+for (label, file) in [("rsa-pss-2048-sha384", "rsa_pss_2048_sha384_mgf1_48_test.json"), ("rsa-pss-4096-sha384", "rsa_pss_4096_sha384_mgf1_48_test.json"),
+                      ("rsa-pss-4096-sha512-32", "rsa_pss_4096_sha512_mgf1_32_test.json"), ("rsa-pss-4096-sha512-64", "rsa_pss_4096_sha512_mgf1_64_test.json")]:
+  runFile(label & "-refused", file, rsaOtherHash("PS256"))
+runFile("ecdsa-p256-sha512-der-refused", "ecdsa_secp256r1_sha512_test.json", ecdsaOtherHash(true))
+runFile("ecdsa-p256-sha512-p1363-refused", "ecdsa_secp256r1_sha512_p1363_test.json", ecdsaOtherHash(false))
+runFile("hpke-mlkem768-decrypt", "hpke_mlkem768_decrypt_test.json", hpkeDecrypt, hpkeDecisions)
+runFile("hpke-mlkem768-encap", "hpke_mlkem768_encap_test.json", hpkeEncap)
+runFile("hpke-mlkem768-sequence", "hpke_mlkem768_sequence_test.json", hpkeSequence)
 runFile("mlkem768-decaps", "mlkem_768_test.json", mlkemDecapsCase)
 runFile("mlkem768-encaps", "mlkem_768_encaps_test.json", mlkemEncapsCase)
 runFile("mlkem768-keygen", "mlkem_768_keygen_seed_test.json", mlkemKeygen)

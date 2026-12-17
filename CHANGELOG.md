@@ -8,15 +8,17 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 - Fuzz targets for the parsers of untrusted input (HTTP/1.1, base64, the sealed-value envelope, the configuration, bearer tokens, the request signature), a seed corpus, ClusterFuzzLite on every pull request and a weekly long run: see [docs/fuzzing.md](docs/fuzzing.md).
 
 ### Added (tests)
-- The Wycheproof vectors (4060 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS, ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
+- The Wycheproof vectors (8242 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS of 2048, 3072 and 4096 bits, ML-KEM-768, HPKE with ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
 - A constant-time check of the crypto under Valgrind (TIMECOP / ctgrind): 17 cases, with a control that must be reported: see [docs/constant-time.md](docs/constant-time.md).
 - A check that no copy of a secret is left in the memory of the process after an operation (13 cases, with a control that must be found): see [docs/wipe.md](docs/wipe.md).
 - A statistical timing test of the crypto (dudect, our own implementation in Nim), with two controls, a short run on every pull request and a weekly long run on GitHub Actions: see [docs/dudect.md](docs/dudect.md).
 
 ### Changed
+- The HPKE key schedule of `ecies5` takes the suite as parameters (`hpkeKeySchedule`), so that the Wycheproof vectors of HPKE run through it; the sealed text is unchanged (the tests of `ecies5` pass).
 - The Nim compiler comes from the owner's mirror image `ghcr.io/zystem/nim-upstream` by digest, not from a tarball of nim-lang.org. The program built is the same file (SHA-256 checked on the commit `ce28c0b`).
 
 ### Fixed
+- An RSA public key of more than 4096 bits for the bearer tokens was accepted when read and then refused at every request without a reason (BearSSL's limit). It is now refused when it is read, with the reason. Found by the Wycheproof vectors.
 - Copies of secrets were left in memory: the text of a soft token's key file (the copy that `strip` made), a second copy of the key after it was loaded, and the point and the shared secret of an ECDH multiplication in the dead stack. All are zeroed now; `wipe` uses `explicit_bzero`, so that the compiler cannot drop it as a dead store. Found by the wipe check.
 - `p256Mul` (ECDH) branched on a value derived from the secret scalar; it is now free of branches on it. Found by the constant-time check.
 - HKDF returned bytes for an output of more than 255 blocks of the hash; it now refuses. ECDSA verification took signatures in a non-canonical DER encoding (a long-form length, a useless leading zero); it now takes the one DER encoding. The ML-KEM wrappers stopped the process on an input of a wrong length; they now raise an error. All found by the Wycheproof vectors.
