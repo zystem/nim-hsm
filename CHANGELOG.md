@@ -14,10 +14,14 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 - docs/security-policies.md: the rules for the project's own secrets, dependencies, static findings and collaborators (what is done and what is not).
 
 ### Added (tests)
+- `tests/ttlsclient.nim` (7 cases): the TLS client of the commands refuses a server certificate of an untrusted CA, an expired one, one for another name and a self-signed one, with a control that is accepted by the same server; and the probe reports a client certificate that the service refused. The server runs in a thread on a port the kernel chose; the certificates are made with `openssl`.
 - The Wycheproof vectors (8242 of them: AES-GCM, XChaCha20-Poly1305, HKDF, HMAC, ECDH and ECDSA on P-256, RSA PKCS#1 and PSS of 2048, 3072 and 4096 bits, ML-KEM-768, HPKE with ML-KEM-768), pinned by commit and hash, in CI: see [docs/wycheproof.md](docs/wycheproof.md).
 - A constant-time check of the crypto under Valgrind (TIMECOP / ctgrind): 17 cases, with a control that must be reported: see [docs/constant-time.md](docs/constant-time.md).
 - A check that no copy of a secret is left in the memory of the process after an operation (13 cases, with a control that must be found): see [docs/wipe.md](docs/wipe.md).
 - A statistical timing test of the crypto (dudect, our own implementation in Nim), with two controls, a short run on every pull request and a weekly long run on GitHub Actions: see [docs/dudect.md](docs/dudect.md).
+
+### Fixed
+- `nim-hsm check` (the TLS probe, `tlsProbe`) reported a service as accepting its client certificate when the service had answered with a fatal alert in the same read; it now fails with the alert. The probe also feeds the rest of a long server flight to the engine, as `request` does.
 
 ### Changed
 - The release build makes 22 compiler warnings errors (`WARNINGS_AS_ERRORS` in `tools/release/release.py`), and the 25 unused imports that it showed are removed.
