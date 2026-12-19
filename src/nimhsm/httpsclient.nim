@@ -144,10 +144,19 @@ proc tlsProbe*(host: string, port: int, caPem, certPem, keyPem: string, timeoutM
     var buf = newSeq[byte](16384)
     let n = sock.recv(addr buf[0], buf.len)
     if n <= 0: return -1
-    discard t.pushRecords(buf.toOpenArray(0, n - 1))
-    flush()
-    t.checkPeer()
-    t.pullApp(inbuf)
+    # the engine may take less than it is given: the rest goes in after the engine has made room (as in `request`)
+    var off = 0
+    var stalls = 0
+    while off < n:
+      let took = t.pushRecords(buf.toOpenArray(off, n - 1))
+      off += took
+      flush()
+      t.checkPeer()
+      t.pullApp(inbuf)
+      if took == 0:
+        inc stalls
+        if stalls > 3: return -1
+      else: stalls = 0
     1
   try:
     flush()
@@ -157,5 +166,7 @@ proc tlsProbe*(host: string, port: int, caPem, certPem, keyPem: string, timeoutM
       if t.isClosed or readSome(timeoutMs) <= 0: raise newException(NetError, "the TLS handshake did not complete")
     let r = readSome(300)
     if r < 0: raise newException(NetError, "the service closed the connection")
+    # a fatal alert (the service refused our certificate) closes the engine at once, and the peer is already marked verified: ask the engine
+    if t.isClosed: raise newException(NetError, "the service refused the connection: " & t.errorMessage)
     if inbuf.len > 0: raise newException(NetError, "the service sent data before any request")
   except TlsError as e: raise newException(NetError, e.msg)
