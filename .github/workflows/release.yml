@@ -1,10 +1,19 @@
 name: Release
 
-# a tag v*: the tests, then the files of the release (built twice from nothing, the two must be one file), the image on ghcr.io, each signed keyless
-# with the identity of this workflow. The steps are programs with arguments; the logic is in tools/release/release.py.
+# A tag v*: the tests, then the files of the release (built twice from nothing, the two must be one file), the image on ghcr.io; every file is signed
+# keyless with the identity of this workflow and has a signed provenance (GitHub artifact attestations, SLSA Build L2: not L3, the steps of this job
+# can change what it builds). The job ends by verifying what it made, as a consumer does (release.py verify); a failure fails the release.
+# A manual run (workflow_dispatch) with publish=false does all of it except the image push, the image attestation and the GitHub release.
+# The steps are programs with arguments; the logic is in tools/release/release.py.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "push the image and create the release (a real release is made by a tag, not by this)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,26 +28,56 @@ jobs:
     permissions:
       contents: write        # the release
       packages: write        # the image
-      id-token: write        # the keyless signature
+      id-token: write        # the keyless signature and the attestations
+      attestations: write    # the attestations
+    env:
+      # a tag names the version; a manual run uses v0.0.0, which is never released
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+      PUBLISH: ${{ github.ref_type == 'tag' || inputs.publish }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - run: python3 tools/release/release.py release --tag ${{ github.ref_name }}
+      - run: python3 tools/release/release.py release --tag "${TAG:?}"
       - name: Sign the checksums
         run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - name: Provenance of the files
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - run: python3 tools/release/release.py copy "${{ steps.attest.outputs.bundle-path }}" "dist/nimhsm_${TAG#v}.intoto.jsonl"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUBLISH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image
         id: image
-        run: python3 tools/release/release.py image --version ${{ github.ref_name }} --push
+        run: python3 tools/release/release.py image --version "${TAG:?}" ${{ env.PUBLISH == 'true' && '--push' || '' }}
       - name: Sign the image
-        run: cosign sign --yes ${{ steps.image.outputs.digest }}
+        if: env.PUBLISH == 'true'
+        run: cosign sign --yes "${{ steps.image.outputs.digest }}"
+      - name: Provenance of the image
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.sha }}
+          push-to-registry: true
+      - name: Verify what was made
+        run: python3 tools/release/release.py verify --dist dist --repo "${GITHUB_REPOSITORY:?}" --bundle "dist/nimhsm_${TAG#v}.intoto.jsonl" ${{ env.PUBLISH == 'true' && format('--image {0}', steps.image.outputs.digest) || '' }}
+      - name: The text of the release
+        if: github.ref_type == 'tag'
+        run: python3 tools/release/release.py notes --version "${TAG:?}" --out build/release-notes.md
       - name: GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create ${{ github.ref_name }} dist/* --title ${{ github.ref_name }} --generate-notes --verify-tag
+        if: github.ref_type == 'tag'
+        run: gh release create "${TAG:?}" dist/* --title "${TAG:?}" --notes-file build/release-notes.md --verify-tag
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dist
+          path: dist/*

@@ -33,7 +33,11 @@ The image copies the stage `binary` that the archive and the packages are made f
 1. Update `CHANGELOG.md` (move the entries from `Unreleased`, put the date) and merge it.
 2. Tag the merge commit `vX.Y.Z` and push the tag. The workflow `.github/workflows/release.yml` then runs the checks above and `release.py release --tag vX.Y.Z`, which refuses a tree that is not clean and writes to `dist/`:
    `nimhsm_X.Y.Z_linux_amd64.tar.gz`, `nimhsm_X.Y.Z_amd64.deb`, `nimhsm-X.Y.Z-1.x86_64.rpm`, `nimhsm_X.Y.Z.cdx.json` (the bill of materials) and `SHA256SUMS`.
-3. The workflow signs `SHA256SUMS` (cosign, keyless, `SHA256SUMS.sigstore.json`), builds and pushes `ghcr.io/zystem/nim-hsm:X.Y.Z`, signs the image digest, and creates the GitHub release with the files of `dist/`.
+3. The workflow signs `SHA256SUMS` (cosign, keyless, `SHA256SUMS.sigstore.json`) and makes a signed provenance of every file in it (GitHub artifact attestations, `nimhsm_X.Y.Z.intoto.jsonl`). It builds and pushes `ghcr.io/zystem/nim-hsm:X.Y.Z`, signs the image digest and attests it. Then `release.py verify` checks what it made, as a consumer does (`cosign verify-blob`, and `gh attestation verify` for each file against the bundle that goes into the release, and for the image); a failure fails the release. Last it creates the GitHub release with the files of `dist/` and the section of `CHANGELOG.md` as its text.
+
+The level is SLSA Build L2: the provenance is signed by GitHub and names the workflow and the commit, but the steps of the job are in the same workflow that is attested, so this is not L3.
+
+**A rehearsal that publishes nothing:** run the workflow by hand (Actions, Release, "Run workflow", `publish` left off). It does everything above except the image push, the image attestation and the release, with the version `0.0.0`, and keeps `dist/` as an artifact of the run. (The signature and the attestations of a rehearsal are recorded in the public transparency log, for the name `v0.0.0`.)
 
 To try the same by hand (the tree must be clean, so commit first):
 

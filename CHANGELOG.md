@@ -10,6 +10,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 ### Added (documents)
 - CONTRIBUTING.md, GOVERNANCE.md, CODE_OF_CONDUCT.md, and the pages architecture, roadmap, security requirements, threat model, assurance case, building and upgrading under `docs/`; the OpenSSF Best Practices badge in the README.
 
+### Added (release)
+- The release workflow makes a signed provenance (GitHub artifact attestations, SLSA Build L2) of every file and of the image, ends by verifying what it made (`release.py verify`), takes the text of the release from this file, and can be run by hand as a rehearsal that publishes nothing. `ci.yml` is now callable (`workflow_call`): until now the release workflow could not start.
+
 ### Added (policies)
 - docs/security-policies.md: the rules for the project's own secrets, dependencies, static findings and collaborators (what is done and what is not).
 

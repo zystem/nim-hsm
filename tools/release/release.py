@@ -21,6 +21,11 @@
   release --tag vX.Y.Z              everything that is attached to a release (two builds from nothing, the archive, deb, rpm, SBOM, sums)
   image --version X.Y.Z [--push]    the container image of the release
   same A B                          two files have the same SHA-256
+  verify --dist DIR --repo OWNER/REPO [--bundle FILE] [--image REF]
+                                    checks what a release job made: the signature of SHA256SUMS (cosign), the provenance of every file
+                                    listed in it (gh attestation verify, against the bundle that goes into the release), and the image
+  notes --version X.Y.Z --out FILE  the section of CHANGELOG.md of that version, for the text of the release
+  copy SRC DST                      copies a file (the provenance bundle into dist/)
 
 The date D is the date of the commit (never the time of the build), as seconds since the epoch (`git log -1 --format=%ct`).
 No shell is used: a program is started with an argument list.
@@ -441,8 +446,9 @@ def image(a):
         digest = subprocess.run(["docker", "image", "inspect", "--format", "{{index .RepoDigests 0}}", ref], check=True, capture_output=True, text=True).stdout.strip()
         print(digest)
         if os.environ.get("GITHUB_OUTPUT"):
+            name, _, sha = digest.partition("@")
             with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                f.write("digest=%s\n" % digest)
+                f.write("digest=%s\nname=%s\nsha=%s\n" % (digest, name, sha))
 
 
 def same(a):
@@ -452,6 +458,47 @@ def same(a):
     if x != y:
         sys.exit("release.py: the two builds differ")
     print("the same")
+
+
+def gh_verify(target, repo, bundle=None):
+    cmd = ["gh", "attestation", "verify", target, "--repo", repo, "--signer-workflow", "%s/.github/workflows/release.yml" % repo]
+    if bundle:
+        cmd += ["--bundle", bundle]
+    run(cmd)
+
+
+def verify(a):
+    """What a consumer does, run on what the release job made: a failure fails the release."""
+    d = pathlib.Path(need(a.dist, "--dist"))
+    repo = need(a.repo, "--repo")
+    sums_file = d / "SHA256SUMS"
+    run(["cosign", "verify-blob", "--bundle", str(d / "SHA256SUMS.sigstore.json"),
+         "--certificate-identity-regexp", "^https://github.com/%s/.github/workflows/release.yml@refs/(tags/v|heads/main)" % repo,
+         "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", str(sums_file)])
+    names = [line.split("  ", 1)[1] for line in sums_file.read_text().splitlines() if line]
+    if not names:
+        sys.exit("release.py: SHA256SUMS lists no file")
+    for n in names:
+        gh_verify(str(d / n), repo, a.bundle)
+    if a.image:
+        gh_verify("oci://" + a.image, repo)
+    print("verified: SHA256SUMS and %d files%s" % (len(names), " and the image" if a.image else ""))
+
+
+def notes(a):
+    version = need(a.version, "--version").lstrip("v")
+    text = (ROOT / "CHANGELOG.md").read_text()
+    start = text.find("## [%s]" % version)
+    if start < 0:
+        sys.exit("release.py: CHANGELOG.md has no section for %s" % version)
+    end = text.find("\n## [", start + 1)
+    body = text[start:end if end > 0 else len(text)].strip() + "\n"
+    pathlib.Path(need(a.out, "--out")).write_text(body)
+    print(body, end="")
+
+
+def copy(a):
+    shutil.copyfile(need(a.src, "SRC"), need(a.dst, "DST"))
 
 
 def main():
@@ -501,6 +548,20 @@ def main():
     p.add_argument("a")
     p.add_argument("b")
     p.set_defaults(fn=same)
+    p = sub.add_parser("verify")
+    p.add_argument("--dist", required=True)
+    p.add_argument("--repo", required=True)
+    p.add_argument("--bundle")
+    p.add_argument("--image")
+    p.set_defaults(fn=verify)
+    p = sub.add_parser("notes")
+    p.add_argument("--version", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(fn=notes)
+    p = sub.add_parser("copy")
+    p.add_argument("src")
+    p.add_argument("dst")
+    p.set_defaults(fn=copy)
     a = ap.parse_args()
     a.fn(a)
 
