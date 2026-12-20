@@ -20,15 +20,23 @@ Not fuzzed yet: the JSON bodies of the faces (`transit.nim`, `kmsjson.nim`, `kms
 Needs clang with libFuzzer (clang 18 was used), Nim 2.4.0 and the pinned dependencies (`tools/release/release.py toolchain DIR` and `deps DIR` make the pinned ones; without `--nim`/`--deps` the Nim on the `PATH` and the packages in `~/.nimble` are used).
 
 ```bash
-python3 tools/fuzz/fuzz.py run --seconds 60
+python3 -I tools/fuzz.py --seconds 60 --corpus build/fuzz/corpus --crashes build/fuzz/crash --junit build/fuzz/fuzz.xml
 ```
 
-It builds the targets into `build/fuzz/`, replays the corpus and the saved crashes, fuzzes 60 seconds each (`--seconds 0` is the replay only), and prints one line for each target:
+This is the one entry point that every runner calls the same way (the pull request checks, the long run, a person; Buildbot and CiNim use it too). It builds the targets into `build/fuzz/`, divides the seconds equally among them, and for each target:
+
+1. seeds `--corpus DIR/<target>/` from `fuzz/corpus/<name>/` when that folder is empty (the corpus outlives the run);
+2. replays the corpus and every saved crash of `--crashes DIR/<target>/` (a mended crash stays mended);
+3. fuzzes its share of the seconds;
+4. merges the corpus (`-merge=1`) so that it does not grow without end.
+
+`--seconds 0` is the replay only. It prints one line for each target:
 
 ```
-ok    fb64        1846546 runs   31.2 s
-FAIL  fconfig       97523 runs   14.4 s  fconfig-leak-1e7ad93389ef83248ed5087b00a9bba6cbb07f61
+ok    fb64          868231 execs    21.5 of 20 s, corpus 89 files
 ```
+
+The JUnit file has one case for each target with the properties `seconds_requested`, `seconds_measured`, `execs` and `corpus_files`. The exit code is 0 only when no target failed and each one measured at least 90 % of its seconds (its own fuzzing time). Before the run it stops when `vm.mmap_rnd_bits` is above 28; where the value cannot be read, the file says `unreadable`. The script needs no network and no token: the compiler and the sources come from `--nim` and `--deps`.
 
 The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `leak-*`, `oom-*`, `timeout-*` in `build/fuzz/crash/`), written as JUnit XML to `build/fuzz/fuzz.xml`; the program reads that file back and fails when it is missing or has the wrong number of cases. Leak detection is on. Nothing is suppressed and no time limit was raised.
 
@@ -37,15 +45,15 @@ The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `l
 | Where | What | File |
 |---|---|---|
 | every pull request | ClusterFuzzLite, 300 seconds, AddressSanitizer, the code the change touches | `.github/workflows/cflite_pr.yml`, `.clusterfuzzlite/` |
-| every pull request and push | replay of the corpus and the saved crashes | job `fuzz-replay` in `.github/workflows/ci.yml` |
-| weekly (Sunday 03:47 UTC) and on demand | each target for 3 hours (`seconds` input), in parallel; corpus, crashes and `fuzz.xml` kept 30 days as artifacts | `.github/workflows/fuzz-long.yml` |
+| every pull request and push | replay of the corpus and the saved crashes (`tools/fuzz.py --seconds 0`) | job `fuzz-replay` in `.github/workflows/ci.yml` |
+| weekly (Sunday 03:47 UTC) and on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time; corpus, crashes and `fuzz.xml` kept 30 days as artifacts. **To move to Buildbot**, where the corpus is kept on the worker's volume (the owner's rule of 2026-12-20): the schedule here is removed after the first run there has passed | `.github/workflows/fuzz-long.yml` |
 
 ## Add a target
 
 1. `fuzz/f<name>.nim`: import `./harness` and the module, then `fuzzEntry(input): ...` with the same entry point the program uses and a check where there is an invariant.
 2. A seed corpus in `fuzz/corpus/<name>/`: a few small valid and invalid inputs.
 3. Add the target to the matrix of `fuzz-long.yml`.
-4. When a crash is found: mend the code, copy the input to `fuzz/corpus/<name>/regress-<what>`, and run `fuzz.py run --seconds 0`.
+4. When a crash is found: mend the code, copy the input to `fuzz/corpus/<name>/regress-<what>`, and run the replay (`--seconds 0`).
 
 ## What was run
 
@@ -54,5 +62,7 @@ On 2026-12-16 on Ubuntu with clang 18.1.3 and Nim 2.4.0:
 - Every target built and ran 30 seconds or more: no crash except in `fconfig`, which found a leak (below).
 - `fconfig` found that a refused configuration leaked a copy of a key name when an error was raised inside a tuple constructor (`keys:` of a token, of the file, and of a client). It was mended by reading the value before the tuple is made (`config.nim`), and three inputs are in the corpus as regression tests. After the fix `fconfig` ran 121 seconds (1 056 542 runs) with no finding.
 - The ClusterFuzzLite builder image was built from `.clusterfuzzlite/Dockerfile` and its `compile` command made all six targets and their seed corpora; two of them ran for 10 seconds each.
+
+On 2026-12-20, `tools/fuzz.py --seconds 120` on this machine (amd64, clang 18, the pinned compiler and sources): six targets, 20 seconds each (measured 21.1 to 21.5), 0 failures, exit 0; the corpus grew in `--corpus` and was merged; a second run with `--seconds 0` replayed it (exit 0). The rule of 90 % was checked on the function that decides it (17.9 s of 20 s is refused), not by a run that fell short.
 
 Not run: the workflows on GitHub (`cflite_pr.yml`, `fuzz-long.yml`, `fuzz-replay`); a long run of hours; arm64; the differential kind (a second implementation to compare with).

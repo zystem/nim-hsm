@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - run: python3 tools/release/release.py toolchain "${RUNNER_TEMP:?}/nim"
       - run: python3 tools/release/release.py deps "${RUNNER_TEMP:?}/deps"
-      - run: python3 tools/fuzz/fuzz.py run --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps" --seconds "${FUZZ_SECONDS:?}" "${FUZZ_TARGET:?}"
+      - run: python3 -I tools/fuzz.py --seconds "${FUZZ_SECONDS:?}" --corpus build/fuzz/corpus --crashes build/fuzz/crash --junit build/fuzz/fuzz.xml --nim "${RUNNER_TEMP:?}/nim" --deps "${RUNNER_TEMP:?}/deps" "${FUZZ_TARGET:?}"
         env:
           FUZZ_SECONDS: ${{ inputs.seconds || '10800' }}
           FUZZ_TARGET: ${{ matrix.target }}
@@ -36,5 +36,5 @@ jobs:
           path: |
             build/fuzz/fuzz.xml
             build/fuzz/crash
-            build/fuzz/work
+            build/fuzz/corpus
           retention-days: 30

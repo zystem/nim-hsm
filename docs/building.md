@@ -38,6 +38,6 @@ The build is **repeatable**: the same source built twice gives one file (the CI 
 
 1. Clone, install the packages above, run `python3 tools/run-tests.py`.
 2. Change the code; add a test that fails without the change ([CONTRIBUTING.md](../CONTRIBUTING.md)).
-3. For a parser, `python3 tools/fuzz/fuzz.py run`.
+3. For a parser, `python3 -I tools/fuzz.py --seconds 0 --corpus build/fuzz/corpus --crashes build/fuzz/crash --junit build/fuzz/fuzz.xml`.
 
 What was run, on 2026-12-17 on amd64: the unit tests on Ubuntu 24.04 (locally and in CI), the pinned build and the `repro` check in CI (the release container is Debian 12). Not run: other architectures; `nim c -d:release src/nimhsm.nim` by hand on a machine with no `~/.nimble` packages.
