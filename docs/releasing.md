@@ -61,6 +61,8 @@ On 2026-12-19, the workflow `release.yml` run by hand on `main` (run 50515057881
 
 On 2026-12-20, the real release `v0.1.0` (run 50622400362). The first run failed at the image push (`denied`): the package `ghcr.io/zystem/nim-hsm` did not give the repository write access; after the owner added the repository under "Manage Actions access" the job was run again and passed. The release was then checked as a consumer: `sha256sum --check`, `cosign verify-blob` and `gh attestation verify` for the four files, `cosign verify` and `gh attestation verify` for the image digest, `docker run ... version` (`nimhsm 0.1.0`): all exit 0. The tag is signed with the maintainer's SSH key and GitHub reports it as verified.
 
+On 2026-12-20, release `v0.1.1` (run 50681985172, the first run passed): the same checks as for 0.1.0, all exit 0 (sums, `cosign verify-blob`, `gh attestation verify` for four files and for the image digest, signed tag verified by GitHub), and the license file in the archive, the image (`docker export`) and the rpm (`rpm -qL` in Fedora).
+
 Not run: the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them. The deb and the rpm are not signed themselves (they are checked by `SHA256SUMS` and the provenance).
 
 ## Known limits

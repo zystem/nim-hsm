@@ -11,8 +11,8 @@ How-to. For the first run without hardware see "Try it" in the [README](../READM
 ## deb and rpm
 
 ```bash
-sudo apt-get install ./nimhsm_0.1.0_amd64.deb         # Debian, Ubuntu
-sudo dnf install ./nimhsm-0.1.0-1.x86_64.rpm          # Fedora and the like
+sudo apt-get install ./nimhsm_0.1.1_amd64.deb         # Debian, Ubuntu
+sudo dnf install ./nimhsm-0.1.1-1.x86_64.rpm          # Fedora and the like
 ```
 
 The package puts these files, and nothing else, on the host:
@@ -45,28 +45,28 @@ Remove with `sudo apt-get remove nimhsm` or `sudo dnf remove nimhsm`; your files
 The release image is `ghcr.io/zystem/nim-hsm:<version>` (pull it by the digest that the release page gives, after you have checked it as in "Check what you downloaded"):
 
 ```bash
-docker pull ghcr.io/zystem/nim-hsm:0.1.0
-docker run --rm ghcr.io/zystem/nim-hsm:0.1.0 version
+docker pull ghcr.io/zystem/nim-hsm:0.1.1
+docker run --rm ghcr.io/zystem/nim-hsm:0.1.1 version
 ```
 
-It prints (run 2026-12-20 on the release image, digest `sha256:03e031c8f3802b6ec8af6132ad355713873a67425118b9f5b28cb3bc06bf3b16`):
+It prints (run 2026-12-20 on the release image, digest `sha256:89c2911692b3ef035215836c844d16e3928fb42680bcdb3aa69ce19f8860adf9`):
 
 ```
-nimhsm 0.1.0
-commit 1c81f2738a6c73c115eacd3500588934ba39728c
+nimhsm 0.1.1
+commit bf7d8fbda8fa6c8f35261a8e290107a55f22e38a
 ```
 
 You can also build the image yourself:
 
 ```bash
-docker build --build-arg VERSION=0.1.0 --build-arg COMMIT=$(git rev-parse HEAD) -t nimhsm .
+docker build --build-arg VERSION=0.1.1 --build-arg COMMIT=$(git rev-parse HEAD) -t nimhsm .
 docker run --rm nimhsm version
 ```
 
 It prints:
 
 ```
-nimhsm 0.1.0
+nimhsm 0.1.1
 commit <the commit you built>
 ```
 
@@ -91,12 +91,12 @@ sha256sum --check SHA256SUMS
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github.com/zystem/nim-hsm/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
-gh attestation verify nimhsm_0.1.0_linux_amd64.tar.gz --repo zystem/nim-hsm --bundle nimhsm_0.1.0.intoto.jsonl
-gh attestation verify oci://ghcr.io/zystem/nim-hsm:0.1.0 --repo zystem/nim-hsm
+gh attestation verify nimhsm_0.1.1_linux_amd64.tar.gz --repo zystem/nim-hsm --bundle nimhsm_0.1.1.intoto.jsonl
+gh attestation verify oci://ghcr.io/zystem/nim-hsm:0.1.1 --repo zystem/nim-hsm
 ```
 
 The provenance is SLSA Build L2: GitHub signs that this workflow built the file from this commit. It is not L3 (the steps of the job are part of the attested workflow).
 
-Run on the real release 0.1.0 (downloaded 2026-12-20): `sha256sum --check` said `OK` for the four files; `cosign verify-blob` of `SHA256SUMS` printed `Verified OK`; `gh attestation verify` exited 0 for each of the four files; and for the image `cosign verify` and `gh attestation verify oci://ghcr.io/zystem/nim-hsm@sha256:03e031c8…bf3b16` exited 0. The release job itself ends with `release.py verify`, which passed. Not run: the same on arm64, and a scan of the packages and the image for vulnerabilities with a tool that reads them.
+Run on the real release 0.1.1 (downloaded 2026-12-20): `sha256sum --check` said `OK` for the four files; `cosign verify-blob` of `SHA256SUMS` printed `Verified OK`; `gh attestation verify` exited 0 for each of the four files; and for the image `cosign verify` and `gh attestation verify oci://ghcr.io/zystem/nim-hsm@sha256:89c29116…adf9` exited 0. The same was run on 0.1.0 with the same result. The release job itself ends with `release.py verify`, which passed. Not run: the same on arm64, and a scan of the packages and the image for vulnerabilities with a tool that reads them.
 
-Release 0.1.0 holds the license in the archive and, as `copyright`, in the deb, but not in the image; the rpm was not checked. From the next release the image holds `/usr/share/doc/nimhsm/LICENSE` and the rpm `/usr/share/licenses/nimhsm/LICENSE`.
+The license of the project is in the archive (`LICENSE`), the deb (`/usr/share/doc/nimhsm/copyright`), the rpm (`/usr/share/licenses/nimhsm/LICENSE`) and the image (`/usr/share/doc/nimhsm/LICENSE`), checked on 0.1.1 on 2026-12-20. Release 0.1.0 had it only in the archive and the deb.
