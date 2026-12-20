@@ -6,7 +6,8 @@
 
 It builds the targets of fuzz/ itself (clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz/fuzz.py has the compiler line) and divides N
 seconds among them, equally. It needs no network and no token: the Nim compiler and the pinned sources come from --nim and --deps (what
-`tools/release/release.py toolchain` and `deps` make), or from the PATH and NIMHSM_DEPS.
+`tools/release/release.py toolchain` and `deps` make), or from the PATH and NIMHSM_DEPS. With neither --deps nor NIMHSM_DEPS the script fetches
+the pinned sources once (`release.py deps`, needs git and the network, before any fuzzing) into DIR/.deps/<hash of pins.json> inside --corpus.
 
   --corpus DIR   a folder that outlives the run: DIR/<target>/ for each target. When a target's folder is empty the seed corpus of the
                  repository (fuzz/corpus/<name>/) is copied in. At the end the corpus is merged (libFuzzer -merge=1) so that it does not
@@ -21,6 +22,7 @@ by the wall clock of the run). With --seconds 0 only the replay runs. Before an 
 (an old libasan crashes at start with AddressSanitizer:DEADLYSIGNAL then); where the value cannot be read, the JUnit file says so.
 """
 import argparse
+import hashlib
 import importlib.util
 import os
 import pathlib
@@ -48,6 +50,26 @@ def mmap_rnd_bits():
         return int(pathlib.Path("/proc/sys/vm/mmap_rnd_bits").read_text().strip())
     except (OSError, ValueError):
         return None
+
+
+def ensure_deps(corpus_root):
+    """The pinned sources, when the caller gave none (no --deps, no NIMHSM_DEPS): fetched once by `release.py deps` (the one step that needs the
+    network and git, before any fuzzing) into a folder inside --corpus, so that nothing is kept outside the given folders and the next run
+    on the same volume finds it. The folder is named by the hash of pins.json, so a changed pin fetches again."""
+    pins = ROOT / "tools" / "release" / "pins.json"
+    target = corpus_root / ".deps" / hashlib.sha256(pins.read_bytes()).hexdigest()[:16]
+    if (target / ".complete").exists():
+        return str(target)
+    work = target.with_name(target.name + ".tmp")
+    if work.exists():
+        shutil.rmtree(work)
+    work.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "release" / "release.py"), "deps", str(work)], check=True, cwd=ROOT)
+    (work / ".complete").write_text("")
+    if target.exists():
+        shutil.rmtree(target)
+    work.rename(target)
+    return str(target)
 
 
 def libfuzzer(exe, args, timeout=None):
@@ -159,7 +181,7 @@ def main():
     ap.add_argument("--crashes", required=True)
     ap.add_argument("--junit", required=True)
     ap.add_argument("--nim", help="the folder of the Nim toolchain (its bin/nim); default: nim on the PATH")
-    ap.add_argument("--deps", help="the pinned sources (release.py deps); default: NIMHSM_DEPS or the packages of the machine")
+    ap.add_argument("--deps", help="the pinned sources (release.py deps); default: NIMHSM_DEPS, else fetched once into --corpus/.deps/")
     ap.add_argument("targets", nargs="*", help="a subset of the targets (default: all)")
     a = ap.parse_args()
     if a.seconds < 0:
@@ -177,7 +199,8 @@ def main():
     corpus.mkdir(parents=True, exist_ok=True)
     crashes.mkdir(parents=True, exist_ok=True)
     runner.OUT.mkdir(parents=True, exist_ok=True)
-    runner.build(names, a.nim, a.deps)
+    deps = a.deps or os.environ.get("NIMHSM_DEPS") or ensure_deps(corpus)
+    runner.build(names, a.nim, deps)
     each = a.seconds // len(names)
     results = []
     for t in names:
