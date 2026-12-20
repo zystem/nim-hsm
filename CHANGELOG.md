@@ -4,6 +4,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added
+- The Developer Certificate of Origin: `DCO.md`, a sign-off on every commit (`git commit -s`) and the `DCO` check of a pull request (the shared workflow of zystem/ci).
+
 ## [0.1.1] - 2026-12-20
 
 ### Fixed

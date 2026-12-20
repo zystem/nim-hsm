@@ -1,0 +1,14 @@
+name: DCO
+
+# every commit of a pull request must carry a "Signed-off-by:" line (git commit -s):
+# the Developer Certificate of Origin, see DCO.md and CONTRIBUTING.md; bots are exempt.
+# The check is the shared workflow of zystem/ci (its job is named "Signed-off-by").
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    uses: zystem/ci/.github/workflows/dco.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
