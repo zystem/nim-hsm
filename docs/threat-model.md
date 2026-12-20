@@ -37,5 +37,5 @@ Explanation. What nim-hsm protects, from whom, and what it leaves to the operato
 
 - No `mlock`: secrets can be swapped to disk (the host should have no swap, or an encrypted one).
 - The libraries (BearSSL with TLS 1.3, nim-bearssl-tls) are not audited and are version 0.x.
-- One maintainer: no second pair of eyes on a change ([GOVERNANCE.md](../GOVERNANCE.md)).
+- One active author and a second maintainer with write access: nearly all changes are written by one person, and no human approval is required before a merge ([GOVERNANCE.md](../GOVERNANCE.md)).
 - Checks that did not run: arm64, the whole service under the timing and wipe checks (only the crypto wrappers are covered), HTTP buffers and JSON bodies in the wipe check.

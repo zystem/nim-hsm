@@ -133,6 +133,9 @@ def submodules(tmp, commit):
     return out
 
 
+SUBMODULES = {}   # the commits of the submodules that fetch_tree took (path -> commit), to check what pins.json says is bundled
+
+
 def fetch_tree(url, commit, target, work):
     """The files of COMMIT of URL (git archive, so no .git) into TARGET, with the submodules it names, by their commits."""
     tmp = work / ("fetch-%s" % commit[:12])
@@ -150,6 +153,7 @@ def fetch_tree(url, commit, target, work):
         for m in t.getmembers():
             extract(t, m, target)
     for name, surl, scommit in submodules(tmp, commit):
+        SUBMODULES[str(target / name)] = scommit
         fetch_tree(surl, scommit, target / name, work)
     shutil.rmtree(tmp)
 
@@ -167,6 +171,24 @@ def deps(a):
         fetch_tree(d["url"], d["commit"], target, dest)
         stamp.write_text(d["commit"] + "\n")
         print("%s %s" % (d["name"], d["commit"]))
+    check_bundled(dest)
+
+
+def check_bundled(dest):
+    """What pins.json lists as bundled (it goes into the bill of materials) is what the fetched sources hold: the commit of a submodule, or a line of a file."""
+    for b in PINS.get("bundled", []):
+        if "submodule" in b:
+            got = SUBMODULES.get(str(dest / b["in"] / b["submodule"]))
+            if got is None:
+                if (dest / b["in"] / ".commit").exists():   # taken from an earlier run (the stamp matched): the sources are not fetched again
+                    continue
+                sys.exit("release.py: %s: the submodule %s was not fetched" % (b["name"], b["submodule"]))
+            if got != b["commit"]:
+                sys.exit("release.py: %s: pins.json says %s, the sources hold %s" % (b["name"], b["commit"], got))
+        elif "file" in b:
+            text = (dest / b["in"] / b["file"]).read_text()
+            if b["commit"] not in text or b["version"] not in text:
+                sys.exit("release.py: %s: %s does not name %s %s" % (b["name"], b["file"], b["version"], b["commit"]))
 
 
 def toolchain(a):
@@ -277,6 +299,14 @@ def sbom(a):
                       "licenses": [{"expression": d["license"]}],
                       "externalReferences": [{"type": "vcs", "url": d["url"]}],
                       "properties": [{"name": "ref", "value": d.get("ref", "")}]})
+    for b in PINS.get("bundled", []):
+        comps.append({"type": "library", "bom-ref": "pkg:generic/%s@%s" % (b["name"], b["commit"]), "name": b["name"],
+                      "version": b.get("version", b["commit"]),
+                      "purl": "pkg:github/%s@%s" % (b["url"].split("github.com/")[1], b["commit"]),
+                      "licenses": [{"expression": b["license"]}],
+                      "externalReferences": [{"type": "vcs", "url": b["url"]}],
+                      "description": b.get("note", ""),
+                      "properties": [{"name": "commit", "value": b["commit"]}, {"name": "bundled-in", "value": b["in"]}]})
     comps.append({"type": "library", "bom-ref": "pkg:generic/glibc", "name": "glibc", "description": "linked dynamically from the system (the build image is the pinned Debian)",
                   "licenses": [{"expression": "LGPL-2.1-or-later"}]})
     doc = {

@@ -13,6 +13,7 @@ How-to for the maintainer. Every step is `tools/release/release.py` (Python, no 
 | `bearssl` | commit `ce8ff94f2482…` (and its submodule `csources`, by the commit the tree names) |
 | `yaml` (NimYAML) | tag `v2.2.0`, commit `9e43c0ab2638…` |
 | `nfpm` (deb and rpm) | 2.49.2, the SHA-256 of the tarball |
+| bundled sources (in the bill of materials) | the BearSSL C sources (submodule `csources` of nim-bearssl, commit `0348a9e4d9ba…`) and mlkem-native v2.1.0 (commit `4d69d6b0358e…`, a copy inside BearSSL); `release.py deps` checks both against `pins.json` |
 | build and final images | `debian:bookworm-slim` and `distroless/base-debian12`, by digest |
 
 A source is fetched by commit and the commit is checked after the fetch; a download is checked by SHA-256. A mismatch stops the build. To take a newer dependency, change the pin in the same change as the code that needs it and run the tests.
@@ -50,13 +51,15 @@ python3 tools/release/pkgtest.py dist 0.1.0
 
 ## What was run
 
-On 2026-12-14, with the tree of the branch `packaging` before it was committed (so `release` itself, which needs a clean tree, was not run):
+On 2026-12-14, with the tree of the branch `packaging` before it was committed:
 
 - The container build, twice from nothing (`--no-cache`): the same SHA-256 (`77caeb68a2b1…`).
 - The archive, the deb, the rpm, the bill of materials and `SHA256SUMS` from that file, and `pkgtest.py` on them: 24 cases, 0 failed.
 - `release.py test`: 68 cases, 0 failed.
 
-Not run: the workflows (nothing was pushed), `cosign` signing and verification, the push of the image, `release.py release` as a whole, `release.py image`. The bill of materials lists the pinned sources and glibc; it was not compared with the output of a scanner (`syft`), and the packages and the image were not scanned for vulnerabilities.
+On 2026-12-19, the workflow `release.yml` run by hand on `main` (run 50515057881, `publish` off, version `0.0.0`): the checks of `ci.yml`, two builds from nothing with the same SHA-256, the archive, deb, rpm, bill of materials and sums, the keyless signature of `SHA256SUMS`, the provenance of the files, and `release.py verify`: all passed. The files of that run were downloaded: `sha256sum --check` ok; `gh attestation verify` of the archive with and without the bundle exit 0; `pkgtest.py` on its deb and rpm: 24 cases, 0 failed (Debian 12 and 13, Ubuntu 24.04, Fedora); the program in the deb and in the archive has the same SHA-256 (`018cbda2…`). A scan of the bill of materials with Trivy reported nothing, because it could not read the components (they are named by commit, not by a package): it is **not** a vulnerability scan.
+
+Not run: the image push, its signature, its provenance and their verification (the rehearsal pushes nothing); the real tag; `cosign verify-blob` by hand; the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them.
 
 ## Known limits
 

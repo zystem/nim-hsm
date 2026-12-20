@@ -1,6 +1,6 @@
 # Install nim-hsm
 
-How-to. For the first run without hardware see "Try it" in the [README](../README.md). Nothing is published yet: there is no release, no image on ghcr.io and nothing signed. The files below are made by `tools/release/release.py` (see [releasing.md](releasing.md)).
+How-to. For the first run without hardware see "Try it" in the [README](../README.md). The files below are the ones of a release (GitHub releases of this repository, and the image on ghcr.io). Until the first release is out they are made by `tools/release/release.py` (see [releasing.md](releasing.md)); "What was run" says what was checked and what was not.
 
 ## What you need
 
@@ -42,7 +42,14 @@ Remove with `sudo apt-get remove nimhsm` or `sudo dnf remove nimhsm`; your files
 
 ## Container image
 
-The image `ghcr.io/zystem/nim-hsm` is not published yet. You can build it:
+The release image is `ghcr.io/zystem/nim-hsm:<version>` (pull it by the digest that the release page gives, after you have checked it as in "Check what you downloaded"):
+
+```bash
+docker pull ghcr.io/zystem/nim-hsm:0.1.0
+docker run --rm ghcr.io/zystem/nim-hsm:0.1.0 version
+```
+
+Not run: this needs the first release; the output is added to this page after it. You can also build the image yourself:
 
 ```bash
 docker build --build-arg VERSION=0.1.0 --build-arg COMMIT=$(git rev-parse HEAD) -t nimhsm .
@@ -70,23 +77,17 @@ The health check is a TCP connect to `127.0.0.1:8443` (`nimhsm ping`); it never 
 
 ## Check what you downloaded
 
-A release has `SHA256SUMS`, a signature of it (`SHA256SUMS.sigstore.json`, keyless, made by the release workflow) and a bill of materials (`nimhsm_<version>.cdx.json`, CycloneDX 1.5).
+A release has `SHA256SUMS`, a signature of it (`SHA256SUMS.sigstore.json`, keyless, made by the release workflow), a signed provenance of every file listed in it (`nimhsm_<version>.intoto.jsonl`, GitHub artifact attestations) and a bill of materials (`nimhsm_<version>.cdx.json`, CycloneDX 1.5; it lists the pinned sources, the C sources of BearSSL, mlkem-native and glibc). The deb and the rpm are not signed themselves (the rpm says `Signature: (none)`): they are checked by the sums and the provenance.
 
 ```bash
 sha256sum --check SHA256SUMS
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github.com/zystem/nim-hsm/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+gh attestation verify nimhsm_0.1.0_linux_amd64.tar.gz --repo zystem/nim-hsm --bundle nimhsm_0.1.0.intoto.jsonl
+gh attestation verify oci://ghcr.io/zystem/nim-hsm:0.1.0 --repo zystem/nim-hsm
 ```
 
-Not run: there is no release to check yet. The program in the image and the program in the archive are one file (the image copies the stage that the archive is made from), and two builds from nothing give the same SHA-256 (see [releasing.md](releasing.md)).
+The provenance is SLSA Build L2: GitHub signs that this workflow built the file from this commit. It is not L3 (the steps of the job are part of the attested workflow).
 
-## What was run
-
-On 2026-12-14, on the tree of this repository, with Docker 29.1 on Ubuntu:
-
-- The deb was installed, run, checked and removed in clean containers of `debian:12`, `debian:13` and `ubuntu:24.04`, and the rpm in `fedora:latest`: 24 cases, 0 failed (`tools/release/pkgtest.py`, result in `build/pkgtest.xml`). A case is: the package installs; `nimhsm version` prints the version; the files are there; `systemd-sysusers` makes the user from the file of the package; `nimhsm check` accepts the example configuration; the package removes cleanly and takes its files.
-- The image was built, `nimhsm version` and `nimhsm check` (soft token) ran in it, a `pkcs11` token with a wrong module path was refused with `cannot load`, and with the OpenSC module the module loaded (the token showed `state=locked`: no card).
-- The hsmgate conformance suite (35 tests) passed against the program built in the container.
-
-Not run: the unit under systemd (the containers have no systemd), a card through the container, the packages on arm64, an upgrade from an older package (there is none), and everything that needs a published release (the signature check, `docker pull`).
+Run on the files of a rehearsal of the release workflow (2026-12-19, version `0.0.0`, nothing published): `sha256sum --check` said `OK` for the four files, `gh attestation verify` of the archive against the bundle exited 0, and the workflow's own `release.py verify` ended with `verified: SHA256SUMS and 4 files`. Not run: the same on a real release, `cosign verify-blob` by hand, and the verification of the image (it was not pushed in the rehearsal).

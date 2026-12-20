@@ -16,7 +16,7 @@ nim-hsm stands in front of a key token, so a report of a weakness is welcome and
 
 ## What is supported
 
-The latest release and the head of `main`. There is no release yet (see `CHANGELOG.md`); an earlier release does not get a fix: update to the latest.
+The latest release (the first is 0.1.0, see `CHANGELOG.md`) and the head of `main`. An earlier release does not get a fix: update to the latest.
 
 ## Verifying what you download
 
