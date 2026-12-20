@@ -4,6 +4,8 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
 ### Fixed
 - The project's `LICENSE` is in the container image (`/usr/share/doc/nimhsm/LICENSE`) and in the rpm (`/usr/share/licenses/nimhsm/LICENSE`); release 0.1.0 had it only in the archive and, as `copyright`, in the deb. `pkgtest.py` checks it.
 
