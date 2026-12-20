@@ -67,7 +67,8 @@ def main():
 
         def files():
             missing = []
-            for f in ("/usr/bin/nimhsm", "/usr/lib/sysusers.d/nimhsm.conf", "/usr/share/nimhsm/nimhsm.minimal.yaml", "/etc/nimhsm"):
+            licence = "/usr/share/doc/nimhsm/copyright" if kind == "deb" else "/usr/share/licenses/nimhsm/LICENSE"
+            for f in ("/usr/bin/nimhsm", "/usr/lib/sysusers.d/nimhsm.conf", "/usr/share/nimhsm/nimhsm.minimal.yaml", "/etc/nimhsm", licence):
                 if ex("test", "-e", f).returncode != 0:
                     missing.append(f)
             unit = "/usr/lib/systemd/system/nimhsm.service"

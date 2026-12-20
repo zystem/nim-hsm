@@ -34,6 +34,7 @@ COPY --from=build /out/nimhsm /nimhsm
 FROM gcr.io/distroless/base-debian12@sha256:fabbf1c0c357a3d42550111351daed089b20a2c954df13ee2fcff60602515e84
 COPY --from=libs /rootfs/ /
 COPY --from=binary /nimhsm /usr/local/bin/nimhsm
+COPY LICENSE /usr/share/doc/nimhsm/LICENSE
 LABEL org.opencontainers.image.source="https://github.com/zystem/nim-hsm" \
       org.opencontainers.image.description="nim-hsm: a policy-checked network door in front of a key token (hsmgate written in Nim)" \
       org.opencontainers.image.licenses="MIT"

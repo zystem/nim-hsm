@@ -59,7 +59,9 @@ On 2026-12-14, with the tree of the branch `packaging` before it was committed:
 
 On 2026-12-19, the workflow `release.yml` run by hand on `main` (run 50515057881, `publish` off, version `0.0.0`): the checks of `ci.yml`, two builds from nothing with the same SHA-256, the archive, deb, rpm, bill of materials and sums, the keyless signature of `SHA256SUMS`, the provenance of the files, and `release.py verify`: all passed. The files of that run were downloaded: `sha256sum --check` ok; `gh attestation verify` of the archive with and without the bundle exit 0; `pkgtest.py` on its deb and rpm: 24 cases, 0 failed (Debian 12 and 13, Ubuntu 24.04, Fedora); the program in the deb and in the archive has the same SHA-256 (`018cbda2…`). A scan of the bill of materials with Trivy reported nothing, because it could not read the components (they are named by commit, not by a package): it is **not** a vulnerability scan.
 
-Not run: the image push, its signature, its provenance and their verification (the rehearsal pushes nothing); the real tag; `cosign verify-blob` by hand; the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them.
+On 2026-12-20, the real release `v0.1.0` (run 50622400362). The first run failed at the image push (`denied`): the package `ghcr.io/zystem/nim-hsm` did not give the repository write access; after the owner added the repository under "Manage Actions access" the job was run again and passed. The release was then checked as a consumer: `sha256sum --check`, `cosign verify-blob` and `gh attestation verify` for the four files, `cosign verify` and `gh attestation verify` for the image digest, `docker run ... version` (`nimhsm 0.1.0`): all exit 0. The tag is signed with the maintainer's SSH key and GitHub reports it as verified.
+
+Not run: the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them. The deb and the rpm are not signed themselves (they are checked by `SHA256SUMS` and the provenance).
 
 ## Known limits
 
