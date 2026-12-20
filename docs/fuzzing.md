@@ -44,7 +44,7 @@ The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `l
 
 | Where | What | File |
 |---|---|---|
-| every pull request | ClusterFuzzLite, 300 seconds, AddressSanitizer, the code the change touches | `.github/workflows/cflite_pr.yml`, `.clusterfuzzlite/` |
+| every pull request | the shared workflow `fuzz-pr-libfuzzer.yml` of zystem/ci: `tools/fuzz.py --seconds 300 --cache` in the image of `tools/fuzz/Dockerfile` (clang 18, the pinned Nim); the seed corpus and the saved crashes are replayed, a target that measured less than 90 % of its seconds fails | `.github/workflows/fuzz-pr.yml`, `tools/fuzz/Dockerfile` |
 | every pull request and push | replay of the corpus and the saved crashes (`tools/fuzz.py --seconds 0`) | job `fuzz-replay` in `.github/workflows/ci.yml` |
 | weekly (Sunday 03:47 UTC) and on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time; corpus, crashes and `fuzz.xml` kept 30 days as artifacts. **To move to Buildbot**, where the corpus is kept on the worker's volume (the owner's rule of 2026-12-20): the schedule here is removed after the first run there has passed | `.github/workflows/fuzz-long.yml` |
 
@@ -61,8 +61,10 @@ On 2026-12-16 on Ubuntu with clang 18.1.3 and Nim 2.4.0:
 
 - Every target built and ran 30 seconds or more: no crash except in `fconfig`, which found a leak (below).
 - `fconfig` found that a refused configuration leaked a copy of a key name when an error was raised inside a tuple constructor (`keys:` of a token, of the file, and of a client). It was mended by reading the value before the tuple is made (`config.nim`), and three inputs are in the corpus as regression tests. After the fix `fconfig` ran 121 seconds (1 056 542 runs) with no finding.
-- The ClusterFuzzLite builder image was built from `.clusterfuzzlite/Dockerfile` and its `compile` command made all six targets and their seed corpora; two of them ran for 10 seconds each.
+- (Until 2026-12-21 the pull request run was ClusterFuzzLite, which cannot call `tools/fuzz.py`; it was removed with `.clusterfuzzlite/`.)
 
 On 2026-12-20, `tools/fuzz.py --seconds 120` on this machine (amd64, clang 18, the pinned compiler and sources): six targets, 20 seconds each (measured 21.1 to 21.5), 0 failures, exit 0; the corpus grew in `--corpus` and was merged; a second run with `--seconds 0` replayed it (exit 0). The rule of 90 % was checked on the function that decides it (17.9 s of 20 s is refused), not by a run that fell short.
 
-Not run: the workflows on GitHub (`cflite_pr.yml`, `fuzz-long.yml`, `fuzz-replay`); a long run of hours; arm64; the differential kind (a second implementation to compare with).
+On 2026-12-21 the image of `tools/fuzz/Dockerfile` was built and `python3 -I tools/fuzz.py --seconds 20 --corpus … --crashes … --cache … --junit …` was run in it with the repository mounted at `/src` as the shared workflow does: six targets, 0 problems, exit 0.
+
+Not run: the workflows on GitHub (`fuzz-pr.yml`, `fuzz-long.yml`, `fuzz-replay`); a long run of hours; arm64; the differential kind (a second implementation to compare with).

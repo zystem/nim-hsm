@@ -163,7 +163,7 @@ config), the workflows `ci.yml` and `release.yml`, `README.md`, `docs/install.md
   the ALPN row from the differences table of SPEC.md (the gRPC row stays). Not run: nim-hsm against the PR.
 
 ## Fuzzing (2026-12-16)
-See [docs/fuzzing.md](docs/fuzzing.md): six targets (HTTP/1.1, base64, the envelope, the configuration, bearer tokens, the request signature), `tools/fuzz/fuzz.py`, ClusterFuzzLite on pull requests, a weekly long run. Found and mended: a leak on the refusal path of the configuration. Not fuzzed: the JSON bodies of the faces, `ecies5`, PKCS#11 responses. The workflows were not run on GitHub.
+See [docs/fuzzing.md](docs/fuzzing.md): six targets (HTTP/1.1, base64, the envelope, the configuration, bearer tokens, the request signature), `tools/fuzz/fuzz.py`, a short run on pull requests (the shared workflow of zystem/ci), a weekly long run. Found and mended: a leak on the refusal path of the configuration. Not fuzzed: the JSON bodies of the faces, `ecies5`, PKCS#11 responses. The workflows were not run on GitHub.
 
 ### Nim from the mirror image (2026-12-16)
 

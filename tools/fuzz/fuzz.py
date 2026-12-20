@@ -3,8 +3,6 @@
 
   fuzz.py build [--nim DIR] [--deps DIR] [TARGET...]   build the targets (all by default) into build/fuzz/
   fuzz.py run [--seconds N] [--nim DIR] [--deps DIR] [TARGET...]   replay the corpus and the saved crashes, then fuzz N seconds each (default 0: replay only)
-  fuzz.py cflite                       build for ClusterFuzzLite (called by .clusterfuzzlite/build.sh): the compiler, the flags,
-                                       the engine and the output folder come from CC, CFLAGS, LIB_FUZZING_ENGINE and OUT; the seed corpora are zipped there
 
 The verdict of a target is the exit code of libFuzzer and the files it leaves as artifacts (crash-*, leak-*, oom-*,
 timeout-*), never the text it prints. The result is JUnit XML in build/fuzz/fuzz.xml, which is read back and checked
@@ -19,7 +17,6 @@ import shutil
 import subprocess
 import sys
 import time
-import zipfile
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -53,27 +50,6 @@ def build(names, nim=None, deps=None, cache=None):
                "--nimcache:" + str(cache_root / "nimcache" / t), "-o:" + str(OUT / t), str(ROOT / "fuzz" / (t + ".nim"))]
         print("+", *cmd, flush=True)
         subprocess.run(cmd, check=True, cwd=ROOT, env=build_env(deps))
-
-
-def need(name):
-    v = os.environ.get(name, "")
-    if not v:
-        raise SystemExit("%s is not set" % name)
-    return v
-
-
-def cflite():
-    cc, cflags, engine, out = need("CC"), need("CFLAGS"), need("LIB_FUZZING_ENGINE"), pathlib.Path(need("OUT"))
-    nim = os.environ.get("NIM_BIN", "nim")
-    for t in targets():
-        cmd = [nim, "c", "--cc:clang", "--clang.exe:" + cc, "--clang.linkerexe:" + cc, "--noMain:on", "-d:useMalloc", "-d:release",
-               "--debugger:native", "--passC:" + cflags, "--passL:" + cflags + " " + engine,
-               "--nimcache:" + str(OUT / "cache" / t), "-o:" + str(out / t), str(ROOT / "fuzz" / (t + ".nim"))]
-        print("+", *cmd, flush=True)
-        subprocess.run(cmd, check=True, cwd=ROOT)
-        with zipfile.ZipFile(out / (t + "_seed_corpus.zip"), "w") as z:
-            for f in sorted((ROOT / "fuzz" / "corpus" / corpus_name(t)).glob("*")):
-                z.write(f, f.name)
 
 
 def run_one(t, seconds):
@@ -135,11 +111,7 @@ def main():
     r.add_argument("--nim")
     r.add_argument("--deps")
     r.add_argument("targets", nargs="*")
-    sub.add_parser("cflite")
     a = ap.parse_args()
-    if a.cmd == "cflite":
-        cflite()
-        return
     names = a.targets or targets()
     unknown = [n for n in names if n not in targets()]
     if unknown:
