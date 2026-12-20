@@ -4,7 +4,19 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-20
+
+The first version: hsmgate written again in Nim. It is built to give the same answers as hsmgate (see STATUS.md for what was compared, what was and was not run).
+
 ### Added
+- The Transit face, the KMS-JSON face (SigV4) and the REST face (OAuth client secret, JWT RS256/PS256), with the sealed formats `ecies2`, `ecies3` and `ecies4`.
+- Tokens: `soft` (a key in a file) and `pkcs11` (a card or an HSM through a PKCS#11 module).
+- Policy, the audit log (written before the answer goes out, rotation by size, `SIGHUP` to reopen), the admin socket (`/status`, `/unlock`, `/metrics`), metrics.
+- Commands `serve`, `check`, `unlock`, `encrypt`, `decrypt`, `ping`, `version`.
+- The core of the `ecies5` format (HPKE with ML-KEM-768 and P-256), not used by the service yet.
+- Release tooling: a reproducible build in a container from pinned sources, an image, an archive, a deb and an rpm, a bill of materials and checksums (`tools/release/release.py`).
+
+### Added (fuzzing)
 - Fuzz targets for the parsers of untrusted input (HTTP/1.1, base64, the sealed-value envelope, the configuration, bearer tokens, the request signature), a seed corpus, ClusterFuzzLite on every pull request and a weekly long run: see [docs/fuzzing.md](docs/fuzzing.md).
 
 ### Added (documents)
@@ -12,6 +24,7 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ### Added (release)
 - The release workflow makes a signed provenance (GitHub artifact attestations, SLSA Build L2) of every file and of the image, ends by verifying what it made (`release.py verify`), takes the text of the release from this file, and can be run by hand as a rehearsal that publishes nothing. `ci.yml` is now callable (`workflow_call`): until now the release workflow could not start.
+- The bill of materials also lists what is bundled in the pinned sources: the C sources of BearSSL (a submodule of nim-bearssl) and mlkem-native v2.1.0; `release.py deps` checks both against `tools/release/pins.json`.
 
 ### Added (policies)
 - docs/security-policies.md: the rules for the project's own secrets, dependencies, static findings and collaborators (what is done and what is not).
@@ -31,24 +44,12 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 - The HPKE key schedule of `ecies5` takes the suite as parameters (`hpkeKeySchedule`), so that the Wycheproof vectors of HPKE run through it; the sealed text is unchanged (the tests of `ecies5` pass).
 - The Nim compiler comes from the owner's mirror image `ghcr.io/zystem/nim-upstream` by digest, not from a tarball of nim-lang.org. The program built is the same file (SHA-256 checked on the commit `ce28c0b`).
 
-### Fixed
+### Fixed (earlier in this version)
 - An RSA public key of more than 4096 bits for the bearer tokens was accepted when read and then refused at every request without a reason (BearSSL's limit). It is now refused when it is read, with the reason. Found by the Wycheproof vectors.
 - Copies of secrets were left in memory: the text of a soft token's key file (the copy that `strip` made), a second copy of the key after it was loaded, and the point and the shared secret of an ECDH multiplication in the dead stack. All are zeroed now; `wipe` uses `explicit_bzero`, so that the compiler cannot drop it as a dead store. Found by the wipe check.
 - `p256Mul` (ECDH) branched on a value derived from the secret scalar; it is now free of branches on it. Found by the constant-time check.
 - HKDF returned bytes for an output of more than 255 blocks of the hash; it now refuses. ECDSA verification took signatures in a non-canonical DER encoding (a long-form length, a useless leading zero); it now takes the one DER encoding. The ML-KEM wrappers stopped the process on an input of a wrong length; they now raise an error. All found by the Wycheproof vectors.
 - A configuration that was refused for an unknown field under `keys:`, a client's key grant or a token's `keys:` lost a few bytes of memory each time (found by fuzzing). It matters for `SIGHUP` reloads of a bad file; nothing else read the leak.
-
-## [0.1.0] - not released yet
-
-The first version: hsmgate written again in Nim. It is built to give the same answers as hsmgate (see STATUS.md for what was compared, what was and was not run).
-
-### Added
-- The Transit face, the KMS-JSON face (SigV4) and the REST face (OAuth client secret, JWT RS256/PS256), with the sealed formats `ecies2`, `ecies3` and `ecies4`.
-- Tokens: `soft` (a key in a file) and `pkcs11` (a card or an HSM through a PKCS#11 module).
-- Policy, the audit log (written before the answer goes out, rotation by size, `SIGHUP` to reopen), the admin socket (`/status`, `/unlock`, `/metrics`), metrics.
-- Commands `serve`, `check`, `unlock`, `encrypt`, `decrypt`, `ping`, `version`.
-- The core of the `ecies5` format (HPKE with ML-KEM-768 and P-256), not used by the service yet.
-- Release tooling: a reproducible build in a container from pinned sources, an image, an archive, a deb and an rpm, a bill of materials and checksums (`tools/release/release.py`).
 
 ### Not in this version
 - The gRPC face. Packages for arm64. `require_fips`. See SPEC.md, "What will differ".

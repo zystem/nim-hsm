@@ -6,7 +6,7 @@ A policy-checked network door in front of a key token: [hsmgate](https://github.
 
 Private keys stay on a smart card, an HSM, or (for tests) in files. Only clients whose certificate comes from your CA may use them, each for the keys, operations and contexts the policy gives it. Every decision is written to an audit log before the answer goes out. The goal is the same wire behaviour as hsmgate (Transit API, KMS-JSON, REST); `STATUS.md` says what was compared and what was not.
 
-**Status: version 0.1.0 is not released yet.** Not in it: the gRPC face, `ecies5` in the service, arm64 packages. Read `SPEC.md` ("What will differ") before you replace hsmgate with it.
+**Status: version 0.1.0 is the first release** (see [CHANGELOG.md](CHANGELOG.md)). Not in it: the gRPC face, `ecies5` in the service, arm64 packages. Read `SPEC.md` ("What will differ") before you replace hsmgate with it.
 
 ## When to use it, and when not
 
@@ -103,7 +103,7 @@ Next: [docs/install.md](docs/install.md) to put it on a host or in a container. 
 | archive `nimhsm_<version>_linux_amd64.tar.gz` | a hand installation, tests | the program, the unit, the example configuration |
 | `tools/release/release.py` and the `Dockerfile` | building it yourself | the same bytes as the release |
 
-Nothing is published yet: [docs/install.md](docs/install.md) says what was run.
+[docs/install.md](docs/install.md) has the commands, how to check what you downloaded, and what was run.
 
 ## Words
 
