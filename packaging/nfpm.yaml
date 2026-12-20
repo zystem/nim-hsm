@@ -37,6 +37,11 @@ contents:
     dst: /usr/share/doc/nimhsm/CHANGELOG.md
   - src: LICENSE
     dst: /usr/share/doc/nimhsm/copyright
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/nimhsm/LICENSE
+    type: license
+    packager: rpm
 
 overrides:
   deb:

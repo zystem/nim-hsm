@@ -49,7 +49,14 @@ docker pull ghcr.io/zystem/nim-hsm:0.1.0
 docker run --rm ghcr.io/zystem/nim-hsm:0.1.0 version
 ```
 
-Not run: this needs the first release; the output is added to this page after it. You can also build the image yourself:
+It prints (run 2026-12-20 on the release image, digest `sha256:03e031c8f3802b6ec8af6132ad355713873a67425118b9f5b28cb3bc06bf3b16`):
+
+```
+nimhsm 0.1.0
+commit 1c81f2738a6c73c115eacd3500588934ba39728c
+```
+
+You can also build the image yourself:
 
 ```bash
 docker build --build-arg VERSION=0.1.0 --build-arg COMMIT=$(git rev-parse HEAD) -t nimhsm .
@@ -90,4 +97,6 @@ gh attestation verify oci://ghcr.io/zystem/nim-hsm:0.1.0 --repo zystem/nim-hsm
 
 The provenance is SLSA Build L2: GitHub signs that this workflow built the file from this commit. It is not L3 (the steps of the job are part of the attested workflow).
 
-Run on the files of a rehearsal of the release workflow (2026-12-19, version `0.0.0`, nothing published): `sha256sum --check` said `OK` for the four files, `gh attestation verify` of the archive against the bundle exited 0, and the workflow's own `release.py verify` ended with `verified: SHA256SUMS and 4 files`. Not run: the same on a real release, `cosign verify-blob` by hand, and the verification of the image (it was not pushed in the rehearsal).
+Run on the real release 0.1.0 (downloaded 2026-12-20): `sha256sum --check` said `OK` for the four files; `cosign verify-blob` of `SHA256SUMS` printed `Verified OK`; `gh attestation verify` exited 0 for each of the four files; and for the image `cosign verify` and `gh attestation verify oci://ghcr.io/zystem/nim-hsm@sha256:03e031c8…bf3b16` exited 0. The release job itself ends with `release.py verify`, which passed. Not run: the same on arm64, and a scan of the packages and the image for vulnerabilities with a tool that reads them.
+
+Release 0.1.0 holds the license in the archive and, as `copyright`, in the deb, but not in the image; the rpm was not checked. From the next release the image holds `/usr/share/doc/nimhsm/LICENSE` and the rpm `/usr/share/licenses/nimhsm/LICENSE`.
