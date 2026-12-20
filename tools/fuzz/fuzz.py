@@ -43,12 +43,14 @@ def build_env(deps):
     return env
 
 
-def build(names, nim=None, deps=None):
+def build(names, nim=None, deps=None, cache=None):
+    """cache: the folder for the compiler's caches (default build/fuzz/cache of the checkout)."""
+    cache_root = pathlib.Path(cache) if cache else OUT / "cache"
     exe = str(pathlib.Path(nim) / "bin" / "nim") if nim else "nim"
     for t in names:
         cmd = [exe, "c", "--cc:clang", "--noMain:on", "-d:useMalloc", "-d:release", "--debugger:native",
                "-t:-fsanitize=" + SANITIZE, "-l:-fsanitize=" + LINK,
-               "--nimcache:" + str(OUT / "cache" / t), "-o:" + str(OUT / t), str(ROOT / "fuzz" / (t + ".nim"))]
+               "--nimcache:" + str(cache_root / "nimcache" / t), "-o:" + str(OUT / t), str(ROOT / "fuzz" / (t + ".nim"))]
         print("+", *cmd, flush=True)
         subprocess.run(cmd, check=True, cwd=ROOT, env=build_env(deps))
 
