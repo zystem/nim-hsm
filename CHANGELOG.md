@@ -23,7 +23,7 @@ The first version: hsmgate written again in Nim. It is built to give the same an
 - CONTRIBUTING.md, GOVERNANCE.md, CODE_OF_CONDUCT.md, and the pages architecture, roadmap, security requirements, threat model, assurance case, building and upgrading under `docs/`; the OpenSSF Best Practices badge in the README.
 
 ### Added (fuzzing entry point)
-- `tools/fuzz.py`: the one entry point for fuzzing (`--seconds`, `--corpus`, `--crashes`, `--junit`): it builds the targets, divides the seconds, keeps and merges the corpus, replays the saved crashes first, and writes one JUnit case for each target with the seconds it measured; it fails when a target measured less than 90 % of its seconds. The pull request checks and the long run call it.
+- `tools/fuzz.py`: the one entry point for fuzzing (`--seconds`, `--corpus`, `--crashes`, `--junit`): it builds the targets, divides the seconds, keeps and merges the corpus, replays the saved crashes first, and writes one JUnit case for each target with the seconds it measured; it fails when a target measured less than 90 % of its seconds. The pull request checks and the long run call it. Without `--deps` and `NIMHSM_DEPS` it fetches the pinned sources once into `--corpus/.deps/`, so a runner needs only the four flags of the contract.
 
 ### Added (release)
 - The release workflow makes a signed provenance (GitHub artifact attestations, SLSA Build L2) of every file and of the image, ends by verifying what it made (`release.py verify`), takes the text of the release from this file, and can be run by hand as a rehearsal that publishes nothing. `ci.yml` is now callable (`workflow_call`): until now the release workflow could not start.

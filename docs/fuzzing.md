@@ -36,7 +36,7 @@ This is the one entry point that every runner calls the same way (the pull reque
 ok    fb64          868231 execs    21.5 of 20 s, corpus 89 files
 ```
 
-The JUnit file has one case for each target with the properties `seconds_requested`, `seconds_measured`, `execs` and `corpus_files`. The exit code is 0 only when no target failed and each one measured at least 90 % of its seconds (its own fuzzing time). Before the run it stops when `vm.mmap_rnd_bits` is above 28; where the value cannot be read, the file says `unreadable`. The script needs no network and no token: the compiler and the sources come from `--nim` and `--deps`.
+The JUnit file has one case for each target with the properties `seconds_requested`, `seconds_measured`, `execs` and `corpus_files`. The exit code is 0 only when no target failed and each one measured at least 90 % of its seconds (its own fuzzing time). Before the run it stops when `vm.mmap_rnd_bits` is above 28; where the value cannot be read, the file says `unreadable`. The script needs no network and no token while it fuzzes. The Nim compiler comes from `--nim` or the `PATH`; the pinned sources from `--deps` or `NIMHSM_DEPS`, and when neither is given the script fetches them once (`release.py deps`: git and the network, before any fuzzing) into `--corpus/.deps/<hash of pins.json>`, so nothing is kept outside the given folders and the next run on the same volume finds them.
 
 The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `leak-*`, `oom-*`, `timeout-*` in `build/fuzz/crash/`), written as JUnit XML to `build/fuzz/fuzz.xml`; the program reads that file back and fails when it is missing or has the wrong number of cases. Leak detection is on. Nothing is suppressed and no time limit was raised.
 
