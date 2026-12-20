@@ -22,6 +22,9 @@ The first version: hsmgate written again in Nim. It is built to give the same an
 ### Added (documents)
 - CONTRIBUTING.md, GOVERNANCE.md, CODE_OF_CONDUCT.md, and the pages architecture, roadmap, security requirements, threat model, assurance case, building and upgrading under `docs/`; the OpenSSF Best Practices badge in the README.
 
+### Added (fuzzing entry point)
+- `tools/fuzz.py`: the one entry point for fuzzing (`--seconds`, `--corpus`, `--crashes`, `--junit`): it builds the targets, divides the seconds, keeps and merges the corpus, replays the saved crashes first, and writes one JUnit case for each target with the seconds it measured; it fails when a target measured less than 90 % of its seconds. The pull request checks and the long run call it.
+
 ### Added (release)
 - The release workflow makes a signed provenance (GitHub artifact attestations, SLSA Build L2) of every file and of the image, ends by verifying what it made (`release.py verify`), takes the text of the release from this file, and can be run by hand as a rehearsal that publishes nothing. `ci.yml` is now callable (`workflow_call`): until now the release workflow could not start.
 - The bill of materials also lists what is bundled in the pinned sources: the C sources of BearSSL (a submodule of nim-bearssl) and mlkem-native v2.1.0; `release.py deps` checks both against `tools/release/pins.json`.
