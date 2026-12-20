@@ -6,7 +6,7 @@ What is planned, so that a contributor knows what to expect. It is the plan of t
 
 | Item | Done when |
 |---|---|
-| **The first release `v0.1.0`** | the release workflow makes the archive, the deb and rpm packages, the image on ghcr.io and the signatures from a tag, and someone who is not the author can verify them ([releasing.md](releasing.md)) |
+| **The first release `v0.1.0`** (done 2026-12-20; the current one is `v0.1.1`) | the release workflow makes the archive, the deb and rpm packages, the image on ghcr.io and the signatures from a tag, and someone who is not the author can verify them ([releasing.md](releasing.md)) |
 | **The gRPC face** | the face runs on a listener of its own (`h2` only) and passes the same suite as the other faces; not built |
 | **`ecies5` in the service** | the hybrid KEM sealed format is in the Transit and KMS faces and opens both ways with hsmgate; the core is done, the service part is not |
 | **arm64** | packages and the image for arm64, and the checks run there (none of them has run on arm64) |
