@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """The one entry point for fuzzing nim-hsm: every runner (Buildbot, CiNim, the pull request check, a person) calls it the same way.
 
-  python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--nim DIR] [--deps DIR] [TARGET...]
+  python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--cache DIR] [--nim DIR] [--deps DIR] [TARGET...]
   python3 -I tools/fuzz.py cflite        for ClusterFuzzLite (called by .clusterfuzzlite/build.sh)
 
 It builds the targets of fuzz/ itself (clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz/fuzz.py has the compiler line) and divides N
 seconds among them, equally. It needs no network and no token: the Nim compiler and the pinned sources come from --nim and --deps (what
 `tools/release/release.py toolchain` and `deps` make), or from the PATH and NIMHSM_DEPS. With neither --deps nor NIMHSM_DEPS the script fetches
-the pinned sources once (`release.py deps`, needs git and the network, before any fuzzing) into DIR/.deps/<hash of pins.json> inside --corpus.
+the pinned sources once (`release.py deps`, needs git and the network, before any fuzzing) into --cache/deps/<hash of pins.json>; the compiler's caches go to --cache/nimcache.
 
   --corpus DIR   a folder that outlives the run: DIR/<target>/ for each target. When a target's folder is empty the seed corpus of the
                  repository (fuzz/corpus/<name>/) is copied in. At the end the corpus is merged (libFuzzer -merge=1) so that it does not
                  grow without end; DIR/<target>/ holds the merged one.
+  --cache DIR    a folder for what can be made again (the pinned sources, the compiler's caches, the merge): it outlives the run but may be wiped
+                 at any time. Default: build/fuzz/cache of the checkout. Fetching is done before the fuzzing starts, never during it.
   --crashes DIR  each failing input goes to DIR/<target>/. The saved crashes and the corpus are replayed first: a crash that was mended
                  stays mended, and one that was not fails the target again.
   --junit FILE   one test case for each target, with the properties seconds_requested, seconds_measured, execs and corpus_files.
@@ -52,12 +54,12 @@ def mmap_rnd_bits():
         return None
 
 
-def ensure_deps(corpus_root):
+def ensure_deps(cache_root):
     """The pinned sources, when the caller gave none (no --deps, no NIMHSM_DEPS): fetched once by `release.py deps` (the one step that needs the
-    network and git, before any fuzzing) into a folder inside --corpus, so that nothing is kept outside the given folders and the next run
-    on the same volume finds it. The folder is named by the hash of pins.json, so a changed pin fetches again."""
+    network and git, before any fuzzing) into --cache (the folder the runner gives: it outlives the run but may be wiped at any time, which only makes the next run
+    slower), never into --corpus or HOME. The folder is named by the hash of pins.json, so a changed pin fetches again."""
     pins = ROOT / "tools" / "release" / "pins.json"
-    target = corpus_root / ".deps" / hashlib.sha256(pins.read_bytes()).hexdigest()[:16]
+    target = cache_root / "deps" / hashlib.sha256(pins.read_bytes()).hexdigest()[:16]
     if (target / ".complete").exists():
         return str(target)
     work = target.with_name(target.name + ".tmp")
@@ -89,7 +91,7 @@ def count_files(d):
     return sum(1 for f in d.iterdir() if f.is_file())
 
 
-def fuzz_target(runner, target, seconds, corpus_root, crashes_root):
+def fuzz_target(runner, target, seconds, corpus_root, crashes_root, cache_root):
     name = runner.corpus_name(target)
     exe = runner.OUT / target
     corpus = corpus_root / target
@@ -121,17 +123,20 @@ def fuzz_target(runner, target, seconds, corpus_root, crashes_root):
             result["tail"] = "\n".join(p.stderr.splitlines()[-25:])
     # 3. the merge keeps the files that add coverage; the corpus is replaced only when the merge worked
     if not result["failures"]:
-        merged = corpus_root / (target + ".merge")
+        merged = cache_root / "merge" / target       # --corpus holds the corpus only
         if merged.exists():
             shutil.rmtree(merged)
         merged.mkdir(parents=True)
         m = libfuzzer(exe, ["-merge=1", "-timeout=10", str(merged), str(corpus)])
         if m.returncode == 0 and count_files(merged) > 0:
-            shutil.rmtree(corpus)
-            merged.rename(corpus)
+            for old in corpus.iterdir():
+                if old.is_file():
+                    old.unlink()
+            for new in merged.iterdir():
+                shutil.move(str(new), str(corpus / new.name))   # another file system is possible: not rename
         else:
             result["error"] = "the merge failed (exit %d); the corpus was kept as it was" % m.returncode
-            shutil.rmtree(merged, ignore_errors=True)
+        shutil.rmtree(merged, ignore_errors=True)
     result["corpus_files"] = count_files(corpus)
     return result
 
@@ -179,9 +184,10 @@ def main():
     ap.add_argument("--seconds", type=int, required=True, help="seconds of fuzzing in all, divided among the targets (0: replay only)")
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--crashes", required=True)
+    ap.add_argument("--cache", help="a folder for the pinned sources, the compiler caches and the merge (default: build/fuzz/cache)")
     ap.add_argument("--junit", required=True)
     ap.add_argument("--nim", help="the folder of the Nim toolchain (its bin/nim); default: nim on the PATH")
-    ap.add_argument("--deps", help="the pinned sources (release.py deps); default: NIMHSM_DEPS, else fetched once into --corpus/.deps/")
+    ap.add_argument("--deps", help="the pinned sources (release.py deps); default: NIMHSM_DEPS, else fetched once into --cache/deps/")
     ap.add_argument("targets", nargs="*", help="a subset of the targets (default: all)")
     a = ap.parse_args()
     if a.seconds < 0:
@@ -199,12 +205,14 @@ def main():
     corpus.mkdir(parents=True, exist_ok=True)
     crashes.mkdir(parents=True, exist_ok=True)
     runner.OUT.mkdir(parents=True, exist_ok=True)
-    deps = a.deps or os.environ.get("NIMHSM_DEPS") or ensure_deps(corpus)
-    runner.build(names, a.nim, deps)
+    cache = pathlib.Path(a.cache).resolve() if a.cache else runner.OUT / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    deps = a.deps or os.environ.get("NIMHSM_DEPS") or ensure_deps(cache)
+    runner.build(names, a.nim, deps, str(cache))
     each = a.seconds // len(names)
     results = []
     for t in names:
-        r = fuzz_target(runner, t, each, corpus, crashes)
+        r = fuzz_target(runner, t, each, corpus, crashes, cache)
         results.append(r)
         print("%-5s %-10s %9d execs %7.1f of %d s, corpus %d files%s" % (
             "FAIL" if r["failures"] else ("ERR" if r["error"] else "ok"), t, r["execs"], r["seconds_measured"], each,
