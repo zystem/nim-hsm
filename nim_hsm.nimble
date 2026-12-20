@@ -1,4 +1,4 @@
-version       = "0.1.0"
+version       = "0.1.1"
 author        = "zystem"
 description   = "hsmgate written again in Nim (see SPEC.md)"
 license       = "MIT"
