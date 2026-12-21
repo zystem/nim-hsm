@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "packageRules": [
+    {
+      "description": "One pull request for the Nim compiler image: tools/release/pins.json and the Dockerfiles must name the same image (release.py pins checks it)",
+      "matchDepNames": ["ghcr.io/zystem/nim-upstream"],
+      "groupName": "Nim compiler image"
+    },
+    {
+      "description": "The GitHub Actions and the shared workflows of zystem/ci (pinned by commit hash) together",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "The Nim dependencies of tools/release/pins.json: a tag and the commit it names (Renovate has no manager for nimble or for this file)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^tools/release/pins\\.json$/"],
+      "matchStrings": [
+        "\"url\": \"https://github\\.com/(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentValue>v[^\"]+)\",\\s*\"commit\": \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "The images of tools/release/pins.json (the compiler image, the build and the final image), each by tag and digest",
+      "customType": "regex",
+      "managerFilePatterns": ["/^tools/release/pins\\.json$/"],
+      "matchStrings": [
+        "\"(?:image|build|final)\": \"(?<depName>[^:\"@]+)(?::(?<currentValue>[^@\"]+))?@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
