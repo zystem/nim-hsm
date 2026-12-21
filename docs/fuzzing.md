@@ -46,7 +46,8 @@ The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `l
 |---|---|---|
 | every pull request | the shared workflow `fuzz-pr-libfuzzer.yml` of zystem/ci: `tools/fuzz.py --seconds 300 --cache` in the image of `tools/fuzz/Dockerfile` (clang 18, the pinned Nim); the seed corpus and the saved crashes are replayed, a target that measured less than 90 % of its seconds fails | `.github/workflows/fuzz-pr.yml`, `tools/fuzz/Dockerfile` |
 | every pull request and push | replay of the corpus and the saved crashes (`tools/fuzz.py --seconds 0`) | job `fuzz-replay` in `.github/workflows/ci.yml` |
-| weekly (Sunday 03:47 UTC) and on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time; corpus, crashes and `fuzz.xml` kept 30 days as artifacts. **To move to Buildbot**, where the corpus is kept on the worker's volume (the owner's rule of 2026-12-20): the schedule here is removed after the first run there has passed | `.github/workflows/fuzz-long.yml` |
+| weekly (Saturday 06:00 UTC) | the builder `fuzz-nim-hsm` of the shared fuzz project on Buildbot: `tools/fuzz.py --seconds 10800 --corpus … --crashes … --cache … --junit …`; the corpus is kept on the worker's volume between runs (the owner's rule of 2026-12-20); the results are JUnit XML and the run folder | Buildbot (the shared fuzz project) |
+| on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time (no corpus is kept); corpus, crashes and `fuzz.xml` kept 30 days as artifacts. The weekly schedule of this workflow was removed on 2026-12-21, after the first Buildbot run passed | `.github/workflows/fuzz-long.yml` |
 
 ## Add a target
 
@@ -65,6 +66,8 @@ On 2026-12-16 on Ubuntu with clang 18.1.3 and Nim 2.4.0:
 
 On 2026-12-20, `tools/fuzz.py --seconds 120` on this machine (amd64, clang 18, the pinned compiler and sources): six targets, 20 seconds each (measured 21.1 to 21.5), 0 failures, exit 0; the corpus grew in `--corpus` and was merged; a second run with `--seconds 0` replayed it (exit 0). The rule of 90 % was checked on the function that decides it (17.9 s of 20 s is refused), not by a run that fell short.
 
+On 2026-12-21, the first run on Buildbot (builder `fuzz-nim-hsm`, build 1, 04:18-05:23 UTC, with `--cache`; read from its JUnit file): 6 targets of 600 seconds requested (measured 601.4 to 601.9), no failure, error or skip, 0 crash files, 27 044 765 executions, 4 497 corpus files.
+
 On 2026-12-21 the image of `tools/fuzz/Dockerfile` was built and `python3 -I tools/fuzz.py --seconds 20 --corpus … --crashes … --cache … --junit …` was run in it with the repository mounted at `/src` as the shared workflow does: six targets, 0 problems, exit 0.
 
-Not run: the workflows on GitHub (`fuzz-pr.yml`, `fuzz-long.yml`, `fuzz-replay`); a long run of hours; arm64; the differential kind (a second implementation to compare with).
+Not run: the workflows on GitHub (`fuzz-long.yml` after the change); the weekly run of 3 hours on Buildbot (the first one was 10 minutes a target); arm64; the differential kind (a second implementation to compare with).
