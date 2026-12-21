@@ -6,7 +6,7 @@ nim-hsm is a small project with one active author and a second maintainer who ha
 
 | Member | Role | Access to sensitive resources |
 |---|---|---|
-| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases, answers security reports, holds the settings of the repository (the protection of `main`, the security settings, Dependabot, the package on ghcr.io when there is one) and the badge entry | admin of the repository |
+| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases, answers security reports, holds the settings of the repository (the protection of `main`, the security settings, Renovate, the package on ghcr.io when there is one) and the badge entry | admin of the repository |
 | `Juliesergienko` | second maintainer: reviews and merges pull requests, creates and closes issues, can push a tag | write access to the repository (no access to the settings, the secrets or the badge entry) |
 | contributors | anyone who sends a pull request or an issue | none |
 
@@ -30,7 +30,7 @@ The project must be able to create and close issues, accept changes and release 
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the checks pass (the ruleset on `main`) | either |
 | make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the workflow `release.yml` builds the files and pushes the image with the token of the run, and calls the shared `release-program.yml` of zystem/ci, which signs the files and makes their provenance with its own identity | either; the tag is signed with the key of whoever makes it |
-| update the dependencies | Dependabot opens the pull requests (GitHub Actions and the Dockerfile; the Nim sources are updated by hand in `tools/release/pins.json`); merge them | either |
+| update the dependencies | Renovate opens the pull requests (GitHub Actions, the Dockerfile images, and the tagged Nim sources and images of `tools/release/pins.json` by a custom manager; the bundled C sources and nfpm, which has a hash, are updated by hand); the checks must pass; merge them | either |
 | change the settings of the repository, the rulesets, the security settings, the package, give or take access | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
 
