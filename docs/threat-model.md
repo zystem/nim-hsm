@@ -23,7 +23,7 @@ Explanation. What nim-hsm protects, from whom, and what it leaves to the operato
 | A client that sends hostile input | crash or confuse the parser | strict parsers; size limits; the gate answers `busy` when its line is full; Nim's range checks and `--panics:on` |
 | Someone who steals a card | use it | the PIN; the card's own retry counter |
 | Someone who steals a disk or an image of the service | read key material | a card holds no key in the image; a `soft` key file is protected by the file's mode only (use a card where that is not enough) |
-| A malicious update or dependency | change the program | pinned compiler and sources by hash and commit; a build repeated twice must give one file; Dependabot for the workflows. **No release is signed yet** |
+| A malicious update or dependency | change the program | pinned compiler and sources by hash and commit; a build repeated twice must give one file; Renovate for the workflows and the pins. **No release is signed yet** |
 | A malicious or faulty library | leak a secret in time, branches or memory | the crypto checks of [constant-time.md](constant-time.md), [dudect.md](dudect.md) and [wipe.md](wipe.md); BearSSL's own design |
 
 ## Out of scope (the operator's job)
