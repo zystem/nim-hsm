@@ -1,10 +1,9 @@
 name: Fuzzing (long run)
-# The long run: every target for hours, once a week and on demand, never on a laptop. The corpus that grew and every crash are
+# The long run on demand (never on a laptop). The weekly run is on Buildbot, where the corpus is kept on the worker's volume (the owner's
+# rule of 2026-12-20; its first run passed on 2026-12-21), so this file has no schedule. The corpus that grew and every crash are
 # kept as artifacts, the verdict is JUnit XML (build/fuzz/fuzz.xml). A crash is a fault: mend the code and put its input
 # into fuzz/corpus/<name>/ (a regression test of the replay job of ci.yml).
 on:
-  schedule:
-    - cron: '47 3 * * 0'
   workflow_dispatch:
     inputs:
       seconds:

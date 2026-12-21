@@ -4,6 +4,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed (fuzzing)
+- The weekly long fuzz run moved to Buildbot (its first run passed on 2026-12-21); `fuzz-long.yml` has no schedule and stays as a run on demand.
+
 ### Changed
 - The workflows that every project of zystem has in common are now calls of the shared workflows of [zystem/ci](https://github.com/zystem/ci) v0.1.1, pinned by commit: Scorecard (`scorecard.yml`), the short fuzz run of a pull request (`fuzz-pr.yml`, `fuzz-pr-libfuzzer.yml`; it replaces ClusterFuzzLite and `.clusterfuzzlite/`; image `tools/fuzz/Dockerfile`) and the release (`release.yml` calls `release-program.yml`). `release.py` lost `verify`, `notes` and `copy` and no longer makes `SHA256SUMS` in `release`: the shared workflow makes the checksums, the per-file provenance bundles (`<file>.intoto.jsonl`) and an SPDX SBOM. The signer of the signatures of later releases is `zystem/ci/.github/workflows/release-program.yml`; the verify commands are in `docs/install.md`. Not run: the new release workflow (its first run is the next release).
 - Dependency updates: Renovate (`renovate.json`) replaces Dependabot, which cannot read the Nim sources: it updates the GitHub Actions (and the zystem/ci hash), the Dockerfile images and, by a custom manager, the tagged sources and images of `tools/release/pins.json`. `.github/dependabot.yml` is removed.
