@@ -13,8 +13,8 @@
     {
       "name": "bearssl_tls",
       "url": "https://github.com/zystem/nim-bearssl-tls",
-      "ref": "v0.3.4",
-      "commit": "202d7c9e38d653868be55dfa88fa7ef2bf688f8d",
+      "ref": "v0.3.23",
+      "commit": "f42f620aaf98771008a3260a8cc15c1171d76dcb",
       "license": "MIT"
     },
     {
