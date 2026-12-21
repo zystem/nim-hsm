@@ -26,7 +26,7 @@ jobs:
 
   # the Wycheproof vectors (pinned by commit and hash) against the crypto the program uses: valid accepted, invalid refused, decisions for the rest
   wycheproof:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +45,7 @@ jobs:
 
   # TIMECOP / ctgrind: the crypto does not branch on a secret (Valgrind memcheck); docs/constant-time.md
   ctgrind:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,7 +67,7 @@ jobs:
 
   # no copy of a secret is left in the memory of the process after an operation: docs/wipe.md
   wipe:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +87,7 @@ jobs:
 
   # the dudect program builds and its two controls behave (a short run; the long run is .github/workflows/dudect.yml): docs/dudect.md
   dudect-smoke:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,7 +118,7 @@ jobs:
 
   # the corpus and the saved crashes of fuzz/ replayed under AddressSanitizer: a fault that was mended stays mended
   fuzz-replay:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
