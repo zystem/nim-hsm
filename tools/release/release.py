@@ -18,14 +18,9 @@
   rootfs --out DIR                  the OpenSC PKCS#11 module and the libraries it needs, with their paths (image build)
   test                              the unit tests with the pinned compiler and sources (CI)
   repro                             two builds from nothing give the same file (CI, on every change)
-  release --tag vX.Y.Z              everything that is attached to a release (two builds from nothing, the archive, deb, rpm, SBOM, sums)
+  release --tag vX.Y.Z              everything that is attached to a release (two builds from nothing, the archive, deb, rpm, SBOM)
   image --version X.Y.Z [--push]    the container image of the release
   same A B                          two files have the same SHA-256
-  verify --dist DIR --repo OWNER/REPO [--bundle FILE] [--image REF]
-                                    checks what a release job made: the signature of SHA256SUMS (cosign), the provenance of every file
-                                    listed in it (gh attestation verify, against the bundle that goes into the release), and the image
-  notes --version X.Y.Z --out FILE  the section of CHANGELOG.md of that version, for the text of the release
-  copy SRC DST                      copies a file (the provenance bundle into dist/)
 
 The date D is the date of the commit (never the time of the build), as seconds since the epoch (`git log -1 --format=%ct`).
 No shell is used: a program is started with an argument list.
@@ -213,7 +208,7 @@ def pins_check(_):
     """The Dockerfiles that take Nim from an image name the image of tools/release/pins.json (Dependabot moves one without the other)."""
     want = "FROM %s AS nim" % PINS["nim"]["image"]
     bad = []
-    for f in ("Dockerfile", ".clusterfuzzlite/Dockerfile"):
+    for f in ("Dockerfile", "tools/fuzz/Dockerfile"):
         if want not in (ROOT / f).read_text().splitlines():
             bad.append(f)
     if bad:
@@ -446,7 +441,7 @@ def repro(a):
 
 def release(a):
     """Everything that is attached to a release, from a clean tree: the program built twice in the container from nothing (the two must be the same file),
-    the archive, the deb and the rpm, the bill of materials, the checksums."""
+    the archive, the deb and the rpm, the bill of materials. The checksums and the signatures are made by the release workflow of zystem/ci."""
     tag = need(a.tag, "--tag")
     if not tag.startswith("v"):
         sys.exit("release.py: the tag %r does not start with v" % tag)
@@ -463,7 +458,6 @@ def release(a):
     archive(argparse.Namespace(bin=str(bins[0]), version=version, date=date, out=str(out)))
     package(argparse.Namespace(bin=str(bins[0]), version=version, date=date, out=str(out), nfpm=str(ROOT / "build/nfpm")))
     sbom(argparse.Namespace(version=version, commit=commit, date=date, out=str(out / ("nimhsm_%s.cdx.json" % version))))
-    sums(argparse.Namespace(dir=str(out)))
 
 
 def image(a):
@@ -488,47 +482,6 @@ def same(a):
     if x != y:
         sys.exit("release.py: the two builds differ")
     print("the same")
-
-
-def gh_verify(target, repo, bundle=None):
-    cmd = ["gh", "attestation", "verify", target, "--repo", repo, "--signer-workflow", "%s/.github/workflows/release.yml" % repo]
-    if bundle:
-        cmd += ["--bundle", bundle]
-    run(cmd)
-
-
-def verify(a):
-    """What a consumer does, run on what the release job made: a failure fails the release."""
-    d = pathlib.Path(need(a.dist, "--dist"))
-    repo = need(a.repo, "--repo")
-    sums_file = d / "SHA256SUMS"
-    run(["cosign", "verify-blob", "--bundle", str(d / "SHA256SUMS.sigstore.json"),
-         "--certificate-identity-regexp", "^https://github.com/%s/.github/workflows/release.yml@refs/(tags/v|heads/main)" % repo,
-         "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", str(sums_file)])
-    names = [line.split("  ", 1)[1] for line in sums_file.read_text().splitlines() if line]
-    if not names:
-        sys.exit("release.py: SHA256SUMS lists no file")
-    for n in names:
-        gh_verify(str(d / n), repo, a.bundle)
-    if a.image:
-        gh_verify("oci://" + a.image, repo)
-    print("verified: SHA256SUMS and %d files%s" % (len(names), " and the image" if a.image else ""))
-
-
-def notes(a):
-    version = need(a.version, "--version").lstrip("v")
-    text = (ROOT / "CHANGELOG.md").read_text()
-    start = text.find("## [%s]" % version)
-    if start < 0:
-        sys.exit("release.py: CHANGELOG.md has no section for %s" % version)
-    end = text.find("\n## [", start + 1)
-    body = text[start:end if end > 0 else len(text)].strip() + "\n"
-    pathlib.Path(need(a.out, "--out")).write_text(body)
-    print(body, end="")
-
-
-def copy(a):
-    shutil.copyfile(need(a.src, "SRC"), need(a.dst, "DST"))
 
 
 def main():
@@ -578,20 +531,6 @@ def main():
     p.add_argument("a")
     p.add_argument("b")
     p.set_defaults(fn=same)
-    p = sub.add_parser("verify")
-    p.add_argument("--dist", required=True)
-    p.add_argument("--repo", required=True)
-    p.add_argument("--bundle")
-    p.add_argument("--image")
-    p.set_defaults(fn=verify)
-    p = sub.add_parser("notes")
-    p.add_argument("--version", required=True)
-    p.add_argument("--out", required=True)
-    p.set_defaults(fn=notes)
-    p = sub.add_parser("copy")
-    p.add_argument("src")
-    p.add_argument("dst")
-    p.set_defaults(fn=copy)
     a = ap.parse_args()
     a.fn(a)
 

@@ -2,7 +2,6 @@
 """The one entry point for fuzzing nim-hsm: every runner (Buildbot, CiNim, the pull request check, a person) calls it the same way.
 
   python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--cache DIR] [--nim DIR] [--deps DIR] [TARGET...]
-  python3 -I tools/fuzz.py cflite        for ClusterFuzzLite (called by .clusterfuzzlite/build.sh)
 
 It builds the targets of fuzz/ itself (clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz/fuzz.py has the compiler line) and divides N
 seconds among them, equally. It needs no network and no token: the Nim compiler and the pinned sources come from --nim and --deps (what
@@ -39,7 +38,7 @@ MIN_SHARE = 0.9
 
 
 def load_runner():
-    """tools/fuzz/fuzz.py (the compiler line, the targets, the ClusterFuzzLite build), loaded by its path: -I puts no folder on sys.path."""
+    """tools/fuzz/fuzz.py (the compiler line, the targets), loaded by its path: -I puts no folder on sys.path."""
     spec = importlib.util.spec_from_file_location("nimhsm_fuzz_runner", ROOT / "tools" / "fuzz" / "fuzz.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -177,9 +176,6 @@ def verdict(results):
 
 
 def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "cflite":
-        load_runner().cflite()
-        return
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seconds", type=int, required=True, help="seconds of fuzzing in all, divided among the targets (0: replay only)")
     ap.add_argument("--corpus", required=True)

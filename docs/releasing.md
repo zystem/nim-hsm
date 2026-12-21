@@ -32,13 +32,13 @@ The image copies the stage `binary` that the archive and the packages are made f
 ## Make a release
 
 1. Update `CHANGELOG.md` (move the entries from `Unreleased`, put the date) and merge it.
-2. Tag the merge commit `vX.Y.Z` and push the tag. The workflow `.github/workflows/release.yml` then runs the checks above and `release.py release --tag vX.Y.Z`, which refuses a tree that is not clean and writes to `dist/`:
-   `nimhsm_X.Y.Z_linux_amd64.tar.gz`, `nimhsm_X.Y.Z_amd64.deb`, `nimhsm-X.Y.Z-1.x86_64.rpm`, `nimhsm_X.Y.Z.cdx.json` (the bill of materials) and `SHA256SUMS`.
-3. The workflow signs `SHA256SUMS` (cosign, keyless, `SHA256SUMS.sigstore.json`) and makes a signed provenance of every file in it (GitHub artifact attestations, `nimhsm_X.Y.Z.intoto.jsonl`). It builds and pushes `ghcr.io/zystem/nim-hsm:X.Y.Z`, signs the image digest and attests it. Then `release.py verify` checks what it made, as a consumer does (`cosign verify-blob`, and `gh attestation verify` for each file against the bundle that goes into the release, and for the image); a failure fails the release. Last it creates the GitHub release with the files of `dist/` and the section of `CHANGELOG.md` as its text.
+2. Tag the merge commit `vX.Y.Z` and push the tag. The workflow `.github/workflows/release.yml` then runs the checks above and, in its job `build`, `release.py release --tag vX.Y.Z` (it refuses a tree that is not clean) and `release.py image`, which push `ghcr.io/zystem/nim-hsm:X.Y.Z`. The files are:
+   `nimhsm_X.Y.Z_linux_amd64.tar.gz`, `nimhsm_X.Y.Z_amd64.deb`, `nimhsm-X.Y.Z-1.x86_64.rpm` and `nimhsm_X.Y.Z.cdx.json` (the bill of materials), kept as the artifact `dist`.
+3. The job `release` is the shared workflow `release-program.yml` of [zystem/ci](https://github.com/zystem/ci) (pinned by commit, v0.1.1). It makes a signed provenance of every file (GitHub artifact attestations, the bundle published as `<file>.intoto.jsonl`), an SPDX bill of materials of the source with its attestation, `SHA256SUMS` signed with cosign (keyless, `SHA256SUMS.sigstore.json`), signs the image digest and attests it. It ends with `gh attestation verify` of every file and the image and `cosign verify-blob` of `SHA256SUMS`; a failure stops the release before it is published. Last it creates the GitHub release with the files and the section of `CHANGELOG.md` as its text.
 
-The level is SLSA Build L2: the provenance is signed by GitHub and names the workflow and the commit, but the steps of the job are in the same workflow that is attested, so this is not L3.
+The signer of every signature and provenance of these releases is `zystem/ci/.github/workflows/release-program.yml`, not this repository's workflow (the releases 0.1.0 and 0.1.1 were signed by this repository's own `release.yml`). The level is SLSA Build L2: the files are built by the job `build` of this repository, and the shared workflow attests and signs them; it is not L3.
 
-**A rehearsal that publishes nothing:** run the workflow by hand (Actions, Release, "Run workflow", `publish` left off). It does everything above except the image push, the image attestation and the release, with the version `0.0.0`, and keeps `dist/` as an artifact of the run. (The signature and the attestations of a rehearsal are recorded in the public transparency log, for the name `v0.0.0`.)
+**A rehearsal that publishes nothing:** run the workflow by hand (Actions, Release, "Run workflow"). It runs the job `build` with the version `0.0.0`: the files and the image are built, nothing is pushed, signed or released, and `dist/` is kept as an artifact of the run. The job `release` runs only for a tag, so the shared workflow is proved only by a real release.
 
 To try the same by hand (the tree must be clean, so commit first):
 
@@ -63,7 +63,7 @@ On 2026-12-20, the real release `v0.1.0` (run 50622400362). The first run failed
 
 On 2026-12-20, release `v0.1.1` (run 50681985172, the first run passed): the same checks as for 0.1.0, all exit 0 (sums, `cosign verify-blob`, `gh attestation verify` for four files and for the image digest, signed tag verified by GitHub), and the license file in the archive, the image (`docker export`) and the rpm (`rpm -qL` in Fedora).
 
-Not run: the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them. The deb and the rpm are not signed themselves (they are checked by `SHA256SUMS` and the provenance).
+Not run: the release workflow as it is since 2026-12-21 (the shared `release-program.yml`; the next real release is its first run); the unit under systemd; arm64; a scan of the packages and the image for vulnerabilities with a tool that reads them. The deb and the rpm are not signed themselves (they are checked by `SHA256SUMS` and the provenance).
 
 ## Known limits
 

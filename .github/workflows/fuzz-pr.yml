@@ -1,0 +1,25 @@
+name: Fuzzing (pull request)
+
+# A short fuzzing run on every pull request: the shared workflow of zystem/ci runs the one entry point of the repository,
+# `python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --cache DIR --junit FILE`, in the image of tools/fuzz/Dockerfile (clang, Nim).
+# It replays the seed corpus and the saved crashes, then fuzzes; a crash, a target that did not run or one that measured less than 90 % of its
+# seconds fails the check. A crash is mended, not skipped. (It replaces ClusterFuzzLite, which cannot call tools/fuzz.py.)
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      seconds: 300
+      dockerfile: tools/fuzz/Dockerfile
+      cache: true
+      cache-key-files: tools/release/pins.json

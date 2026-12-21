@@ -97,6 +97,21 @@ gh attestation verify oci://ghcr.io/zystem/nim-hsm:0.1.1 --repo zystem/nim-hsm
 
 The provenance is SLSA Build L2: GitHub signs that this workflow built the file from this commit. It is not L3 (the steps of the job are part of the attested workflow).
 
+**Releases after 0.1.1** are signed by the shared workflow of zystem/ci, so the signer to name is `zystem/ci/.github/workflows/release-program.yml`, and each file has its own bundle `<file>.intoto.jsonl`:
+
+```bash
+gh attestation verify nimhsm_X.Y.Z_linux_amd64.tar.gz --repo zystem/nim-hsm \
+  --signer-workflow zystem/ci/.github/workflows/release-program.yml --bundle nimhsm_X.Y.Z_linux_amd64.tar.gz.intoto.jsonl
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/zystem/ci/\.github/workflows/release-program\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository zystem/nim-hsm SHA256SUMS
+gh attestation verify oci://ghcr.io/zystem/nim-hsm:X.Y.Z --repo zystem/nim-hsm \
+  --signer-workflow zystem/ci/.github/workflows/release-program.yml
+```
+
+Not run: these three commands on a release of nim-hsm (there is none yet; the same commands were run on releases of imagepin made by that workflow, see the zystem/ci README).
+
 Run on the real release 0.1.1 (downloaded 2026-12-20): `sha256sum --check` said `OK` for the four files; `cosign verify-blob` of `SHA256SUMS` printed `Verified OK`; `gh attestation verify` exited 0 for each of the four files; and for the image `cosign verify` and `gh attestation verify oci://ghcr.io/zystem/nim-hsm@sha256:89c29116…adf9` exited 0. The same was run on 0.1.0 with the same result. The release job itself ends with `release.py verify`, which passed. Not run: the same on arm64, and a scan of the packages and the image for vulnerabilities with a tool that reads them.
 
 The license of the project is in the archive (`LICENSE`), the deb (`/usr/share/doc/nimhsm/copyright`), the rpm (`/usr/share/licenses/nimhsm/LICENSE`) and the image (`/usr/share/doc/nimhsm/LICENSE`), checked on 0.1.1 on 2026-12-20. Release 0.1.0 had it only in the archive and the deb.
