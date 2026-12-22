@@ -7,7 +7,7 @@
 # the compiler from the owner's mirror of the official Nim image, by digest (the same reference is in tools/release/pins.json)
 FROM ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41fe07ef09c9f489062cf04e5b7cbbeeafb03d90058588deab46f2798c AS nim
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS build
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS build
 ARG VERSION=dev
 ARG COMMIT=unknown
 ENV VERSION=${VERSION} COMMIT=${COMMIT}
@@ -22,7 +22,7 @@ COPY src src
 RUN ["python3", "tools/release/release.py", "build", "--out", "/out/nimhsm", "--deps", "/opt/deps", "--nim", "/opt/nim", "--cache", "/tmp/nimcache"]
 
 # the module of OpenSC and what it needs, with the same paths, into /rootfs; the core of glibc comes from the final image
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS libs
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS libs
 RUN ["apt-get", "update"]
 RUN ["apt-get", "install", "-y", "--no-install-recommends", "opensc-pkcs11", "libpcsclite1", "libssl3", "python3"]
 COPY tools/release/release.py tools/release/pins.json /r/tools/release/
