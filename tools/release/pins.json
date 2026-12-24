@@ -28,8 +28,8 @@
     {
       "name": "yaml",
       "url": "https://github.com/flyx/NimYAML",
-      "ref": "v2.2.0",
-      "commit": "9e43c0ab26381889a3d932b1e811def60f7408e1",
+      "ref": "v2.3.0",
+      "commit": "204e95cd521eaaed8535d36742023d65938244a0",
       "license": "MIT"
     }
   ],
