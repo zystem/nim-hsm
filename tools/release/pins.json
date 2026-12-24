@@ -13,8 +13,8 @@
     {
       "name": "bearssl_tls",
       "url": "https://github.com/zystem/nim-bearssl-tls",
-      "ref": "v0.3.4",
-      "commit": "202d7c9e38d653868be55dfa88fa7ef2bf688f8d",
+      "ref": "v0.3.23",
+      "commit": "f42f620aaf98771008a3260a8cc15c1171d76dcb",
       "license": "MIT"
     },
     {
@@ -34,7 +34,7 @@
     }
   ],
   "images": {
-    "build": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "build": "debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
     "final": "gcr.io/distroless/base-debian12@sha256:fabbf1c0c357a3d42550111351daed089b20a2c954df13ee2fcff60602515e84"
   },
   "bundled": [
