@@ -2,7 +2,8 @@
 import std/[os, strutils, posix, atomics]
 import nimhsm/[config, app, server, admin, cli]
 
-const usage = """nim-hsm: a policy-checked door in front of a key token (hsmgate, in Nim).
+const usage =
+  """nim-hsm: a policy-checked door in front of a key token (hsmgate, in Nim).
 
 usage: nimhsm <command> [flags]
 
@@ -17,8 +18,11 @@ usage: nimhsm <command> [flags]
 var stopFlag: Atomic[bool]
 var hupFlag: Atomic[bool]
 
-proc onStop(sig: cint) {.noconv.} = stopFlag.store(true)
-proc onHup(sig: cint) {.noconv.} = hupFlag.store(true)
+proc onStop(sig: cint) {.noconv.} =
+  stopFlag.store(true)
+
+proc onHup(sig: cint) {.noconv.} =
+  hupFlag.store(true)
 
 proc die(msg: string) {.noreturn.} =
   stderr.writeLine "nimhsm: " & msg
@@ -30,9 +34,11 @@ proc configPath(args: seq[string]): string =
   var i = 0
   while i < args.len:
     var a = args[i]
-    if a.startsWith("--"): a = a[1 .. ^1]
+    if a.startsWith("--"):
+      a = a[1 .. ^1]
     if a == "-config":
-      if i + 1 >= args.len: die("flag needs an argument: -config")
+      if i + 1 >= args.len:
+        die("flag needs an argument: -config")
       result = args[i + 1]
       i += 2
     elif a.startsWith("-config="):
@@ -47,7 +53,8 @@ proc configPath(args: seq[string]): string =
 
 proc warnAudiences(cfg: Config) =
   for name in cfg.uncheckedAudiences:
-    stderr.writeLine "nimhsm: warning: " & name & " is empty: the \"aud\" of a JWT is not checked there, a JWT signed for another service with the same key is taken"
+    stderr.writeLine "nimhsm: warning: " & name &
+      " is empty: the \"aud\" of a JWT is not checked there, a JWT signed for another service with the same key is taken"
 
 proc main() =
   let args = commandLineParams()
@@ -63,16 +70,23 @@ proc main() =
   of "check":
     let path = configPath(args[1 .. ^1])
     var cfg: Config
-    try: cfg = loadConfig(path)
-    except CatchableError as e: die(e.msg)
+    try:
+      cfg = loadConfig(path)
+    except CatchableError as e:
+      die(e.msg)
     warnAudiences(cfg)
     try:
-      for line in describe(cfg, buildTokens(cfg)): echo line
-    except CatchableError as e: die(e.msg)
+      for line in describe(cfg, buildTokens(cfg)):
+        echo line
+    except CatchableError as e:
+      die(e.msg)
     echo "configuration ok"
-  of "encrypt": quit(runEncrypt(args[1 .. ^1]))
-  of "decrypt": quit(runDecrypt(args[1 .. ^1]))
-  of "ping": quit(runPing(args[1 .. ^1]))
+  of "encrypt":
+    quit(runEncrypt(args[1 .. ^1]))
+  of "decrypt":
+    quit(runDecrypt(args[1 .. ^1]))
+  of "ping":
+    quit(runPing(args[1 .. ^1]))
   of "unlock":
     # nimhsm unlock -config FILE -token NAME [-pin-stdin]
     var path = "hsmgate.yaml"
@@ -81,48 +95,73 @@ proc main() =
     var i = 1
     while i < args.len:
       var a = args[i]
-      if a.startsWith("--"): a = a[1 .. ^1]
-      if a == "-config" and i + 1 < args.len: (path = args[i + 1]; i += 2)
-      elif a.startsWith("-config="): (path = a["-config=".len .. ^1]; inc i)
-      elif a == "-token" and i + 1 < args.len: (token = args[i + 1]; i += 2)
-      elif a.startsWith("-token="): (token = a["-token=".len .. ^1]; inc i)
-      elif a == "-pin-stdin": (pinStdin = true; inc i)
+      if a.startsWith("--"):
+        a = a[1 .. ^1]
+      if a == "-config" and i + 1 < args.len:
+        (path = args[i + 1]; i += 2)
+      elif a.startsWith("-config="):
+        (path = a["-config=".len .. ^1]; inc i)
+      elif a == "-token" and i + 1 < args.len:
+        (token = args[i + 1]; i += 2)
+      elif a.startsWith("-token="):
+        (token = a["-token=".len .. ^1]; inc i)
+      elif a == "-pin-stdin":
+        (pinStdin = true; inc i)
       else:
         stderr.writeLine "flag provided but not defined: " & a
         quit(2)
     var cfg: Config
-    try: cfg = loadConfig(path)
-    except CatchableError as e: die(e.msg)
+    try:
+      cfg = loadConfig(path)
+    except CatchableError as e:
+      die(e.msg)
     quit(runUnlock(cfg.adminSocket, token, pinStdin))
   of "serve":
     let path = configPath(args[1 .. ^1])
     var cfg: Config
-    try: cfg = loadConfig(path)
-    except CatchableError as e: die(e.msg)
+    try:
+      cfg = loadConfig(path)
+    except CatchableError as e:
+      die(e.msg)
     warnAudiences(cfg)
     var a: App
-    try: a = startApp(cfg)
-    except CatchableError as e: die(e.msg)
+    try:
+      a = startApp(cfg)
+    except CatchableError as e:
+      die(e.msg)
     signal(SIGINT, onStop)
     signal(SIGTERM, onStop)
     signal(SIGHUP, onHup)
     signal(SIGPIPE, SIG_IGN)
     var where: string
-    try: where = a.server.listen()
-    except CatchableError as e: die(e.msg)
+    try:
+      where = a.server.listen()
+    except CatchableError as e:
+      die(e.msg)
     stderr.writeLine "nimhsm: listening on " & where
     # the accept loop polls: it looks at the signal flags between polls
     var t: Thread[App]
-    proc loop(a: App) {.thread.} = {.cast(gcsafe).}: a.server.serveLoop()
+    proc loop(a: App) {.thread.} =
+      {.cast(gcsafe).}:
+        a.server.serveLoop()
+
     createThread(t, loop, a)
     var adm: Admin
     var at: Thread[Admin]
     if cfg.adminSocket != "":
       adm = newAdmin(a.face, cfg.adminSocket)
-      if a.metrics != nil: adm.metrics = proc (): string {.gcsafe.} = {.cast(gcsafe).}: a.metricsText()
-      try: adm.listen()
-      except CatchableError as e: die(e.msg)
-      proc aloop(x: Admin) {.thread.} = {.cast(gcsafe).}: x.serveLoop()
+      if a.metrics != nil:
+        adm.metrics = proc(): string {.gcsafe.} =
+          {.cast(gcsafe).}:
+            a.metricsText()
+      try:
+        adm.listen()
+      except CatchableError as e:
+        die(e.msg)
+      proc aloop(x: Admin) {.thread.} =
+        {.cast(gcsafe).}:
+          x.serveLoop()
+
       createThread(at, aloop, adm)
     while not stopFlag.load:
       sleep(100)

@@ -16,27 +16,33 @@ type
     attrType*: CK_ATTRIBUTE_TYPE
     pValue*: pointer
     ulValueLen*: CK_ULONG
+
   CK_MECHANISM* = object
     mechanism*: CK_MECHANISM_TYPE
     pParameter*: pointer
     ulParameterLen*: CK_ULONG
+
   CK_ECDH1_DERIVE_PARAMS* = object
     kdf*: culong
     ulSharedDataLen*: CK_ULONG
     pSharedData*: pointer
     ulPublicDataLen*: CK_ULONG
     pPublicData*: pointer
+
   CK_VERSION* = object
     major*, minor*: uint8
+
   CK_TOKEN_INFO* = object
     label*: array[32, char]
     manufacturerID*: array[32, char]
     model*: array[16, char]
     serialNumber*: array[16, char]
     flags*: CK_FLAGS
-    ulMaxSessionCount*, ulSessionCount*, ulMaxRwSessionCount*, ulRwSessionCount*: CK_ULONG
+    ulMaxSessionCount*, ulSessionCount*, ulMaxRwSessionCount*, ulRwSessionCount*:
+      CK_ULONG
     ulMaxPinLen*, ulMinPinLen*: CK_ULONG
-    ulTotalPublicMemory*, ulFreePublicMemory*, ulTotalPrivateMemory*, ulFreePrivateMemory*: CK_ULONG
+    ulTotalPublicMemory*, ulFreePublicMemory*, ulTotalPrivateMemory*,
+      ulFreePrivateMemory*: CK_ULONG
     hardwareVersion*, firmwareVersion*: CK_VERSION
     utcTime*: array[16, char]
 
@@ -44,38 +50,74 @@ type
   CK_FUNCTION_LIST* = object
     version*: CK_VERSION
     ## the entries in the order of the standard; only some have their types here
-    C_Initialize*: proc (a: pointer): CK_RV {.cdecl, gcsafe.}
-    C_Finalize*: proc (a: pointer): CK_RV {.cdecl, gcsafe.}
+    C_Initialize*: proc(a: pointer): CK_RV {.cdecl, gcsafe.}
+    C_Finalize*: proc(a: pointer): CK_RV {.cdecl, gcsafe.}
     C_GetInfo*: Fn
     C_GetFunctionList*: Fn
-    C_GetSlotList*: proc (tokenPresent: uint8, slots: ptr CK_SLOT_ID, count: ptr CK_ULONG): CK_RV {.cdecl, gcsafe.}
+    C_GetSlotList*: proc(
+      tokenPresent: uint8, slots: ptr CK_SLOT_ID, count: ptr CK_ULONG
+    ): CK_RV {.cdecl, gcsafe.}
     C_GetSlotInfo*: Fn
-    C_GetTokenInfo*: proc (slot: CK_SLOT_ID, info: ptr CK_TOKEN_INFO): CK_RV {.cdecl, gcsafe.}
+    C_GetTokenInfo*:
+      proc(slot: CK_SLOT_ID, info: ptr CK_TOKEN_INFO): CK_RV {.cdecl, gcsafe.}
     C_GetMechanismList*, C_GetMechanismInfo*, C_InitToken*, C_InitPIN*, C_SetPIN*: Fn
-    C_OpenSession*: proc (slot: CK_SLOT_ID, flags: CK_FLAGS, app, notify: pointer, h: ptr CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
-    C_CloseSession*: proc (h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
-    C_CloseAllSessions*, C_GetSessionInfo*, C_GetOperationState*, C_SetOperationState*: Fn
-    C_Login*: proc (h: CK_SESSION_HANDLE, userType: culong, pin: pointer, pinLen: CK_ULONG): CK_RV {.cdecl, gcsafe.}
-    C_Logout*: proc (h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
+    C_OpenSession*: proc(
+      slot: CK_SLOT_ID, flags: CK_FLAGS, app, notify: pointer, h: ptr CK_SESSION_HANDLE
+    ): CK_RV {.cdecl, gcsafe.}
+    C_CloseSession*: proc(h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
+    C_CloseAllSessions*, C_GetSessionInfo*, C_GetOperationState*, C_SetOperationState*:
+      Fn
+    C_Login*: proc(
+      h: CK_SESSION_HANDLE, userType: culong, pin: pointer, pinLen: CK_ULONG
+    ): CK_RV {.cdecl, gcsafe.}
+    C_Logout*: proc(h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
     C_CreateObject*, C_CopyObject*: Fn
-    C_DestroyObject*: proc (h: CK_SESSION_HANDLE, o: CK_OBJECT_HANDLE): CK_RV {.cdecl, gcsafe.}
+    C_DestroyObject*:
+      proc(h: CK_SESSION_HANDLE, o: CK_OBJECT_HANDLE): CK_RV {.cdecl, gcsafe.}
     C_GetObjectSize*: Fn
-    C_GetAttributeValue*: proc (h: CK_SESSION_HANDLE, o: CK_OBJECT_HANDLE, tmpl: ptr CK_ATTRIBUTE, n: CK_ULONG): CK_RV {.cdecl, gcsafe.}
+    C_GetAttributeValue*: proc(
+      h: CK_SESSION_HANDLE, o: CK_OBJECT_HANDLE, tmpl: ptr CK_ATTRIBUTE, n: CK_ULONG
+    ): CK_RV {.cdecl, gcsafe.}
     C_SetAttributeValue*: Fn
-    C_FindObjectsInit*: proc (h: CK_SESSION_HANDLE, tmpl: ptr CK_ATTRIBUTE, n: CK_ULONG): CK_RV {.cdecl, gcsafe.}
-    C_FindObjects*: proc (h: CK_SESSION_HANDLE, objs: ptr CK_OBJECT_HANDLE, max: CK_ULONG, count: ptr CK_ULONG): CK_RV {.cdecl, gcsafe.}
-    C_FindObjectsFinal*: proc (h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
-    C_EncryptInit*, C_Encrypt*, C_EncryptUpdate*, C_EncryptFinal*, C_DecryptInit*, C_Decrypt*, C_DecryptUpdate*, C_DecryptFinal*: Fn
+    C_FindObjectsInit*: proc(
+      h: CK_SESSION_HANDLE, tmpl: ptr CK_ATTRIBUTE, n: CK_ULONG
+    ): CK_RV {.cdecl, gcsafe.}
+    C_FindObjects*: proc(
+      h: CK_SESSION_HANDLE,
+      objs: ptr CK_OBJECT_HANDLE,
+      max: CK_ULONG,
+      count: ptr CK_ULONG,
+    ): CK_RV {.cdecl, gcsafe.}
+    C_FindObjectsFinal*: proc(h: CK_SESSION_HANDLE): CK_RV {.cdecl, gcsafe.}
+    C_EncryptInit*, C_Encrypt*, C_EncryptUpdate*, C_EncryptFinal*, C_DecryptInit*,
+      C_Decrypt*, C_DecryptUpdate*, C_DecryptFinal*: Fn
     C_DigestInit*, C_Digest*, C_DigestUpdate*, C_DigestKey*, C_DigestFinal*: Fn
-    C_SignInit*: proc (h: CK_SESSION_HANDLE, m: ptr CK_MECHANISM, key: CK_OBJECT_HANDLE): CK_RV {.cdecl, gcsafe.}
-    C_Sign*: proc (h: CK_SESSION_HANDLE, data: pointer, dataLen: CK_ULONG, sig: pointer, sigLen: ptr CK_ULONG): CK_RV {.cdecl, gcsafe.}
+    C_SignInit*: proc(
+      h: CK_SESSION_HANDLE, m: ptr CK_MECHANISM, key: CK_OBJECT_HANDLE
+    ): CK_RV {.cdecl, gcsafe.}
+    C_Sign*: proc(
+      h: CK_SESSION_HANDLE,
+      data: pointer,
+      dataLen: CK_ULONG,
+      sig: pointer,
+      sigLen: ptr CK_ULONG,
+    ): CK_RV {.cdecl, gcsafe.}
     C_SignUpdate*, C_SignFinal*, C_SignRecoverInit*, C_SignRecover*: Fn
-    C_VerifyInit*, C_Verify*, C_VerifyUpdate*, C_VerifyFinal*, C_VerifyRecoverInit*, C_VerifyRecover*: Fn
-    C_DigestEncryptUpdate*, C_DecryptDigestUpdate*, C_SignEncryptUpdate*, C_DecryptVerifyUpdate*: Fn
+    C_VerifyInit*, C_Verify*, C_VerifyUpdate*, C_VerifyFinal*, C_VerifyRecoverInit*,
+      C_VerifyRecover*: Fn
+    C_DigestEncryptUpdate*, C_DecryptDigestUpdate*, C_SignEncryptUpdate*,
+      C_DecryptVerifyUpdate*: Fn
     C_GenerateKey*, C_GenerateKeyPair*, C_WrapKey*, C_UnwrapKey*: Fn
-    C_DeriveKey*: proc (h: CK_SESSION_HANDLE, m: ptr CK_MECHANISM, base: CK_OBJECT_HANDLE, tmpl: ptr CK_ATTRIBUTE,
-                        n: CK_ULONG, key: ptr CK_OBJECT_HANDLE): CK_RV {.cdecl, gcsafe.}
-    C_SeedRandom*, C_GenerateRandom*, C_GetFunctionStatus*, C_CancelFunction*, C_WaitForSlotEvent*: Fn
+    C_DeriveKey*: proc(
+      h: CK_SESSION_HANDLE,
+      m: ptr CK_MECHANISM,
+      base: CK_OBJECT_HANDLE,
+      tmpl: ptr CK_ATTRIBUTE,
+      n: CK_ULONG,
+      key: ptr CK_OBJECT_HANDLE,
+    ): CK_RV {.cdecl, gcsafe.}
+    C_SeedRandom*, C_GenerateRandom*, C_GetFunctionStatus*, C_CancelFunction*,
+      C_WaitForSlotEvent*: Fn
 
 const
   CKR_OK* = 0.CK_RV
@@ -147,27 +189,43 @@ proc rvName(rv: CK_RV): string =
 
 proc raiseRv*(rv: CK_RV, what: string) {.noreturn.} =
   ## the words of hsmgate's library: "pkcs11: 0xA0: CKR_PIN_INCORRECT" (the call that failed is not in them)
-  var e = newException(P11Error, "pkcs11: 0x" & (BiggestInt(rv)).toHex(4).strip(chars = {'0'}, trailing = false).toUpperAscii & ": " & rvName(rv))
+  var e = newException(
+    P11Error,
+    "pkcs11: 0x" &
+      (BiggestInt(rv)).toHex(4).strip(chars = {'0'}, trailing = false).toUpperAscii &
+      ": " & rvName(rv),
+  )
   e.rv = rv
   raise e
 
 proc loadModule*(path: string): P11Lib =
   let h = loadLib(path)
-  if h == nil: raise newException(P11Error, "cannot load " & path)
-  let gfl = cast[proc (p: ptr ptr CK_FUNCTION_LIST): CK_RV {.cdecl, gcsafe.}](symAddr(h, "C_GetFunctionList"))
-  if gfl == nil: raise newException(P11Error, path & " has no C_GetFunctionList")
+  if h == nil:
+    raise newException(P11Error, "cannot load " & path)
+  let gfl = cast[proc(p: ptr ptr CK_FUNCTION_LIST): CK_RV {.cdecl, gcsafe.}](symAddr(
+    h, "C_GetFunctionList"
+  ))
+  if gfl == nil:
+    raise newException(P11Error, path & " has no C_GetFunctionList")
   var fl: ptr CK_FUNCTION_LIST
   let rv = gfl(addr fl)
-  if rv != CKR_OK or fl == nil: raiseRv(rv, "C_GetFunctionList")
+  if rv != CKR_OK or fl == nil:
+    raiseRv(rv, "C_GetFunctionList")
   P11Lib(handle: h, fl: fl, path: path)
 
-proc symbolAddr*(l: P11Lib, name: string): pointer = symAddr(l.handle, name)
+proc symbolAddr*(l: P11Lib, name: string): pointer =
+  symAddr(l.handle, name)
 
 proc padded(a: openArray[char]): string =
-  for c in a: result.add c
-  while result.len > 0 and result[^1] == ' ': result.setLen result.len - 1
-  while result.len > 0 and result[^1] == '\0': result.setLen result.len - 1
+  for c in a:
+    result.add c
+  while result.len > 0 and result[^1] == ' ':
+    result.setLen result.len - 1
+  while result.len > 0 and result[^1] == '\0':
+    result.setLen result.len - 1
 
-proc labelOf*(i: CK_TOKEN_INFO): string = padded(i.label).strip(chars = {' ', '\0'})
-proc serialOf*(i: CK_TOKEN_INFO): string = padded(i.serialNumber).strip(chars = {' ', '\0'})
+proc labelOf*(i: CK_TOKEN_INFO): string =
+  padded(i.label).strip(chars = {' ', '\0'})
 
+proc serialOf*(i: CK_TOKEN_INFO): string =
+  padded(i.serialNumber).strip(chars = {' ', '\0'})

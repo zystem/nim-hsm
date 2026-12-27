@@ -5,13 +5,18 @@ import ./harness
 import ../src/nimhsm/[http, http1]
 
 proc parse(s: string, pr: var ParsedRequest): ParseResult =
-  if s.len == 0: parseRequest(newSeq[byte](0), pr) else: parseRequest(s.toOpenArrayByte(0, s.high), pr)
+  if s.len == 0:
+    parseRequest(newSeq[byte](0), pr)
+  else:
+    parseRequest(s.toOpenArrayByte(0, s.high), pr)
 
 fuzzEntry(input):
   var pr: ParsedRequest
   if parse(input, pr) == prOk:
     doAssert pr.consumed >= 0 and pr.consumed <= input.len, "consumed outside the input"
     var again: ParsedRequest
-    doAssert parse(input[0 ..< pr.consumed], again) == prOk, "the consumed prefix is not parsed again"
-    doAssert again.consumed == pr.consumed and again.req.path == pr.req.path and again.req.body == pr.req.body and
-             again.req.meth == pr.req.meth, "a second parse differs"
+    doAssert parse(input[0 ..< pr.consumed], again) == prOk,
+      "the consumed prefix is not parsed again"
+    doAssert again.consumed == pr.consumed and again.req.path == pr.req.path and
+      again.req.body == pr.req.body and again.req.meth == pr.req.meth,
+      "a second parse differs"

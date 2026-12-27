@@ -20,15 +20,23 @@ suite "http1 parser":
     check pr.req.body == "abcde"
     check pr.consumed == "PUT /a HTTP/1.1\r\nContent-Length: 5\r\n\r\nabcde".len
   test "a length and chunking together is refused (request smuggling)":
-    check parse("POST / HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n")[0] == prBad
+    check parse(
+      "POST / HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+    )[0] == prBad
   test "two different lengths are refused":
-    check parse("POST / HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd")[0] == prBad
+    check parse("POST / HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd")[
+      0
+    ] == prBad
   test "chunked":
-    let (r, pr) = parse("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n")
+    let (r, pr) = parse(
+      "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"
+    )
     check r == prOk
     check pr.req.body == "abcde"
   test "a bad chunk size":
-    check parse("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nabc\r\n0\r\n\r\n")[0] == prBad
+    check parse(
+      "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nabc\r\n0\r\n\r\n"
+    )[0] == prBad
   test "a body over the limit":
     check parse("POST / HTTP/1.1\r\nContent-Length: 100\r\n\r\n", 10)[0] == prTooLarge
   test "malformed lines":
@@ -54,14 +62,15 @@ suite "base64":
   test "round trip and Go's rules":
     for n in 0 .. 20:
       var b: seq[byte]
-      for i in 0 ..< n: b.add byte(i * 7 + 3)
+      for i in 0 ..< n:
+        b.add byte(i * 7 + 3)
       var back: seq[byte]
       check b64decode(b64encode(b), back)
       check back == b
     var o: seq[byte]
-    check not b64decode("AA", o)          # padding is required
+    check not b64decode("AA", o) # padding is required
     check not b64decode("A", o)
     check not b64decode("AA=A", o)
     check not b64decode("!!!!", o)
-    check b64decode("QQ==\r\n", o)        # Go ignores \r and \n
+    check b64decode("QQ==\r\n", o) # Go ignores \r and \n
     check o == @[byte('A')]

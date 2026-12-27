@@ -1,6 +1,8 @@
 import ./testlib
 import std/[json, unittest, os, tables, strutils, posix, options]
-import ../src/nimhsm/[config, backend, keyops, policy, audit, gate, transit, http, ecies, b64, crypto]
+import
+  ../src/nimhsm/
+    [config, backend, keyops, policy, audit, gate, transit, http, ecies, b64, crypto]
 
 let root = currentSourcePath().parentDir.parentDir
 let vec = parseFile(root / "testdata/vectors/ecies2.json")
@@ -12,10 +14,12 @@ writeFile(keyFile, vec["master"]["private_hex"].getStr & "\n")
 discard chmod(keyFile.cstring, 0o400)
 let auditFile = dir / "audit.log"
 
-let yaml = """
+let yaml =
+  """
 listen: 127.0.0.1:8443
 tokens:
-  - {name: soft, type: soft, keys: {m1: """ & keyFile & """}}
+  - {name: soft, type: soft, keys: {m1: """ &
+  keyFile & """}}
 keys:
   bao-seal:
     versions: [{token: soft, label: m1}]
@@ -44,17 +48,28 @@ var toks: Tokens
 toks["soft"] = newSoftToken("soft", cfg.tokens[0].keys)
 proc ident(p: Peer): (string, bool) {.gcsafe.} =
   case p.remoteAddr
-  of "demo": ("demo", true)
-  of "other": ("other", true)
-  else: ("", false)
+  of "demo":
+    ("demo", true)
+  of "other":
+    ("other", true)
+  else:
+    ("", false)
+
 let gen = Generation(cfg: cfg, tokens: toks, policy: newPolicy(cfg), identify: ident)
-let face = newFace(gen, newAuditLog(auditFile, false, false), newGate(8, 2000), "v0.0.1-test")
+let face =
+  newFace(gen, newAuditLog(auditFile, false, false), newGate(8, 2000), "v0.0.1-test")
 
 proc call(meth, path, body: string, who = "demo"): HttpResponse =
-  face.serve(HttpRequest(meth: meth, path: path, body: body), Peer(remoteAddr: who, verified: true))
+  face.serve(
+    HttpRequest(meth: meth, path: path, body: body),
+    Peer(remoteAddr: who, verified: true),
+  )
 
-proc data(r: HttpResponse): JsonNode = parseJson(r.body)["data"]
-proc errs(r: HttpResponse): string = parseJson(r.body)["errors"][0].getStr
+proc data(r: HttpResponse): JsonNode =
+  parseJson(r.body)["data"]
+
+proc errs(r: HttpResponse): string =
+  parseJson(r.body)["errors"][0].getStr
 
 suite "transit":
   test "a ciphertext made by hsmgate opens":
@@ -73,11 +88,17 @@ suite "transit":
     check e.data["key_version"].getInt == 1
     let ct = e.data["ciphertext"].getStr
     check ct.startsWith("vault:v1:")
-    check ct.len == 441   # a 32-byte key, as transit.md says
-    check call("PUT", "/v1/transit/decrypt/bao-seal", $(%*{"ciphertext": ct})).data["plaintext"].getStr == pt
+    check ct.len == 441 # a 32-byte key, as transit.md says
+    check call("PUT", "/v1/transit/decrypt/bao-seal", $(%*{"ciphertext": ct})).data[
+      "plaintext"
+    ].getStr == pt
     let rw = call("PUT", "/v1/transit/rewrap/bao-seal", $(%*{"ciphertext": ct}))
     check rw.status == 200
-    check call("PUT", "/v1/transit/decrypt/bao-seal", $(%*{"ciphertext": rw.data["ciphertext"].getStr})).data["plaintext"].getStr == pt
+    check call(
+      "PUT",
+      "/v1/transit/decrypt/bao-seal",
+      $(%*{"ciphertext": rw.data["ciphertext"].getStr}),
+    ).data["plaintext"].getStr == pt
   test "deny by default looks the same for a missing key":
     check call("PUT", "/v1/transit/encrypt/nokey", "{}").errs == "permission denied"
     check call("PUT", "/v1/transit/encrypt/bao-seal", "{}", who = "other").status == 403
@@ -85,23 +106,43 @@ suite "transit":
   test "context rules":
     let pt = b64encode(@[1'u8, 2, 3])
     let good = b64encode(cast[seq[byte]]("cinim/dek/v1|org-1"))
-    check call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt})).errs == "missing context"
-    let e = call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": good}))
+    check call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt})).errs ==
+      "missing context"
+    let e =
+      call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": good}))
     check e.status == 200
     let ct = e.data["ciphertext"].getStr
     let org2 = b64encode(cast[seq[byte]]("cinim/dek/v1|org-2"))
-    check call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": org2})).status == 403
-    check call("PUT", "/v1/transit/decrypt/ctx", $(%*{"ciphertext": ct, "context": good})).status == 200
-    let other = call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": b64encode(cast[seq[byte]]("elsewhere"))}), who = "other")
+    check call(
+      "PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": org2})
+    ).status == 403
+    check call(
+      "PUT", "/v1/transit/decrypt/ctx", $(%*{"ciphertext": ct, "context": good})
+    ).status == 200
+    let other = call(
+      "PUT",
+      "/v1/transit/encrypt/ctx",
+      $(%*{"plaintext": pt, "context": b64encode(cast[seq[byte]]("elsewhere"))}),
+      who = "other",
+    )
     check other.errs == "context not allowed for this key"
-    check call("PUT", "/v1/transit/encrypt/bao-seal", $(%*{"plaintext": pt, "context": good})).errs == "this key takes no context"
+    check call(
+      "PUT", "/v1/transit/encrypt/bao-seal", $(%*{"plaintext": pt, "context": good})
+    ).errs == "this key takes no context"
   test "bad input":
     check call("PUT", "/v1/transit/encrypt/bao-seal", "{}").errs == "missing plaintext"
-    check call("PUT", "/v1/transit/encrypt/bao-seal", "{} x").errs == "invalid request body"
-    check call("PUT", "/v1/transit/encrypt/bao-seal", "{\"plaintext\": 1}").errs == "invalid request body"
-    check call("PUT", "/v1/transit/encrypt/bao-seal", "{\"plaintext\": \"!!\"}").errs == "failed to base64-decode plaintext"
-    check call("PUT", "/v1/transit/decrypt/bao-seal", "{\"ciphertext\": \"vault:v1:AAAA\"}").errs == "invalid ciphertext: cannot be opened with this key"
-    check call("PUT", "/v1/transit/decrypt/bao-seal", "{\"ciphertext\": \"vault:v9:AAAA\"}").status == 400
+    check call("PUT", "/v1/transit/encrypt/bao-seal", "{} x").errs ==
+      "invalid request body"
+    check call("PUT", "/v1/transit/encrypt/bao-seal", "{\"plaintext\": 1}").errs ==
+      "invalid request body"
+    check call("PUT", "/v1/transit/encrypt/bao-seal", "{\"plaintext\": \"!!\"}").errs ==
+      "failed to base64-decode plaintext"
+    check call(
+      "PUT", "/v1/transit/decrypt/bao-seal", "{\"ciphertext\": \"vault:v1:AAAA\"}"
+    ).errs == "invalid ciphertext: cannot be opened with this key"
+    check call(
+      "PUT", "/v1/transit/decrypt/bao-seal", "{\"ciphertext\": \"vault:v9:AAAA\"}"
+    ).status == 400
     check call("DELETE", "/v1/transit/decrypt/bao-seal", "{}").status == 404
     check call("PUT", "/v1/transit/datakey/bao-seal", "{}").status == 404
   test "the key info":
@@ -109,7 +150,8 @@ suite "transit":
     check r.status == 200
     check r.data["token_state"].getStr == "ready"
     check r.data["latest_version"].getInt == 1
-    check r.data["keys"]["1"]["fingerprint"].getStr == vec["master"]["fingerprint"].getStr
+    check r.data["keys"]["1"]["fingerprint"].getStr ==
+      vec["master"]["fingerprint"].getStr
   test "rate limit":
     # per_minute 3 on the key `limited`
     var throttled = false
@@ -121,7 +163,8 @@ suite "transit":
         check ("X-Hsmgate-Retryable", "true") in r.headers
     check throttled
   test "health and token lookup":
-    check parseJson(call("GET", "/v1/sys/health", "").body)["version"].getStr == "v0.0.1-test"
+    check parseJson(call("GET", "/v1/sys/health", "").body)["version"].getStr ==
+      "v0.0.1-test"
     check call("GET", "/v1/auth/token/lookup-self", "").status == 200
     check call("GET", "/v1/auth/token/lookup-self", "", who = "nobody").status == 403
   test "audit lines":
@@ -136,10 +179,17 @@ suite "transit regressions from the conformance suite":
   test "a context longer than 1024 bytes":
     let pt = b64encode(@[1'u8, 2, 3])
     let long = b64encode(cast[seq[byte]]("cinim/dek/v1|org-1" & "x".repeat(1100)))
-    check call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": long})).errs == "context is too long"
+    check call(
+      "PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": long})
+    ).errs == "context is too long"
   test "a non-ASCII context":
     let pt = b64encode(@[1'u8, 2, 3])
     let ctx = b64encode(cast[seq[byte]]("cinim/dek/v1|org-1é"))
-    let e = call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": ctx}))
+    let e =
+      call("PUT", "/v1/transit/encrypt/ctx", $(%*{"plaintext": pt, "context": ctx}))
     check e.status == 200
-    check call("PUT", "/v1/transit/decrypt/ctx", $(%*{"ciphertext": e.data["ciphertext"].getStr, "context": ctx})).status == 200
+    check call(
+      "PUT",
+      "/v1/transit/decrypt/ctx",
+      $(%*{"ciphertext": e.data["ciphertext"].getStr, "context": ctx}),
+    ).status == 200

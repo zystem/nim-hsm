@@ -9,7 +9,11 @@ fuzzEntry(input):
   var eph, body: seq[byte]
   var suite: Suite
   let parts = input.split('.')
-  let want = if parts.len == 4 and input.len mod 2 == 0: parts[1] else: ""
+  let want =
+    if parts.len == 4 and input.len mod 2 == 0:
+      parts[1]
+    else:
+      ""
   if parse(input, want, eph, body, suite) == oeNone:
     doAssert eph.len == 65 and eph[0] == 4, "an accepted envelope has a bad point"
     doAssert body.len >= nonceLen(suite) + 16, "an accepted envelope has a short body"

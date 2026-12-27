@@ -10,9 +10,14 @@ proc newest(prefix: string): string =
   var dirs: seq[string]
   if dirExists(pkgs):
     for kind, p in walkDir(pkgs):
-      if kind == pcDir and extractFilename(p).startsWith(prefix & "-"): dirs.add p
+      if kind == pcDir and extractFilename(p).startsWith(prefix & "-"):
+        dirs.add p
   dirs.sort()
-  if dirs.len > 0: dirs[^1] else: ""
+  if dirs.len > 0:
+    dirs[^1]
+  else:
+    ""
+
 # a release build: the pinned sources of tools/release/pins.json, made by `tools/release/release.py deps DIR`, and nothing else
 let pinned = getEnv("NIMHSM_DEPS")
 if pinned != "":
@@ -22,11 +27,14 @@ if pinned != "":
 else:
   for name in ["bearssl_tls", "yaml"]:
     let d = newest(name)
-    if d != "": switch("path", d)
+    if d != "":
+      switch("path", d)
   # bearssl_tls 0.2.0 or later is not in the packages of this machine: a checkout of a tag (v0.3.4 is pinned for a release), named by
   # NIMHSM_BEARSSL_TLS, comes first when it is set
   let tlsSrc = getEnv("NIMHSM_BEARSSL_TLS")
-  if tlsSrc != "": switch("path", tlsSrc / "src")
+  if tlsSrc != "":
+    switch("path", tlsSrc / "src")
   let bs = newest("bearssl-0.3.1.4")
-  if bs != "": switch("path", bs)
+  if bs != "":
+    switch("path", bs)
 switch("path", thisDir() / "src")
