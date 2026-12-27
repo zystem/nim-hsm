@@ -222,7 +222,7 @@ suite "pkcs11 token (a fake module in software)":
     check f.logins == 0 # nothing sent while the card is away
     f.present = true
     expect TokenLocked:
-    # the first call that needs it finds it and tries the PIN: it works, so it is no longer locked
+      # the first call that needs it finds it and tries the PIN: it works, so it is no longer locked
       discard t.derive("m", p256Public(p256NewScalar()))
       raise newException(TokenLocked, "unreachable if the PIN was tried")
     check f.logins <= 1
