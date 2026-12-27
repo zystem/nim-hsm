@@ -1,0 +1,21 @@
+name: nph
+
+# Every .nim and .nims file of the project must be formatted by nph, the code style of
+# the Nim projects (OpenSSF criterion coding_standards_enforced). The check is the shared
+# workflow of zystem/ci: nph is downloaded at a pinned version, checked by SHA-256, and
+# the verdict is read from JUnit XML. A file that nph would change is formatted
+# (`nph FILE`), never left out. The job is named "nph", so the required check of `main`
+# is "nph / nph".
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  nph:
+    uses: zystem/ci/.github/workflows/nph.yml@65abc5d0d9ff159c28c8cafa42d6d30c6a44d706 # v0.1.3
+    with:
+      paths: src tests fuzz config.nims
