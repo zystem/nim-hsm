@@ -57,7 +57,7 @@ def check_matrix():
     src = (ROOT / "tests/dudect/tdudect.nim").read_text()
     wf = (ROOT / ".github/workflows/dudect.yml").read_text()
     import re
-    cases = set(re.findall(r'Case\(name: "([^"]+)"', src)) - {MUST_LEAK, MUST_NOT}
+    cases = set(re.findall(r'Case\(\s*name: "([^"]+)"', src)) - {MUST_LEAK, MUST_NOT}
     m = re.search(r"case: \[([^\]]*)\]", wf)
     if m is None:
         sys.exit("check-matrix: no `case: [...]` in .github/workflows/dudect.yml")
