@@ -23,7 +23,7 @@ Needs clang with libFuzzer (clang 18 was used), Nim 2.4.0 and the pinned depende
 python3 -I tools/fuzz.py --seconds 60 --corpus build/fuzz/corpus --crashes build/fuzz/crash --cache build/fuzz/cache --junit build/fuzz/fuzz.xml
 ```
 
-This is the one entry point that every runner calls the same way (the pull request checks, the long run, a person; Buildbot and CiNim use it too). It builds the targets into `build/fuzz/`, divides the seconds equally among them, and for each target:
+This is the one entry point that every runner calls the same way (the pull request checks, the long run, a person; CiNim uses it too; Buildbot did until it was removed on 2026-12-27). It builds the targets into `build/fuzz/`, divides the seconds equally among them, and for each target:
 
 1. seeds `--corpus DIR/<target>/` from `fuzz/corpus/<name>/` when that folder is empty (the corpus outlives the run);
 2. replays the corpus and every saved crash of `--crashes DIR/<target>/` (a mended crash stays mended);
@@ -46,8 +46,8 @@ The verdict is the exit code of libFuzzer and the files it leaves (`crash-*`, `l
 |---|---|---|
 | every pull request | the shared workflow `fuzz-pr-libfuzzer.yml` of zystem/ci: `tools/fuzz.py --seconds 300 --cache` in the image of `tools/fuzz/Dockerfile` (clang 18, the pinned Nim); the seed corpus and the saved crashes are replayed, a target that measured less than 90 % of its seconds fails | `.github/workflows/fuzz-pr.yml`, `tools/fuzz/Dockerfile` |
 | every pull request and push | replay of the corpus and the saved crashes (`tools/fuzz.py --seconds 0`) | job `fuzz-replay` in `.github/workflows/ci.yml` |
-| weekly (Saturday 06:00 UTC) | the builder `fuzz-nim-hsm` of the shared fuzz project on Buildbot: `tools/fuzz.py --seconds 10800 --corpus … --crashes … --cache … --junit …`; the corpus is kept on the worker's volume between runs (the owner's rule of 2026-12-20); the results are JUnit XML and the run folder | Buildbot (the shared fuzz project) |
-| on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time (no corpus is kept); corpus, crashes and `fuzz.xml` kept 30 days as artifacts. The weekly schedule of this workflow was removed on 2026-12-21, after the first Buildbot run passed | `.github/workflows/fuzz-long.yml` |
+| weekly (Saturday 06:00 UTC) | the trigger `fuzz-nim-nim-hsm-weekly` of [CiNim](https://github.com/zystem/CiNim): `tools/fuzz.py --seconds 10800 --corpus … --crashes … --cache … --junit …`, six targets of 1800 seconds; the corpus is kept between runs (the owner's rule of 2026-12-20, and a copy of the 4 497-file corpus of 2026-12-23 is in the owner's S3); the results are JUnit XML and the run folder. It is the only weekly schedule: Buildbot, which ran the first run, was removed on 2026-12-27 | CiNim (the trigger above) |
+| on demand | each target for 3 hours (`seconds` input), in parallel, from the seed corpus each time (no corpus is kept); corpus, crashes and `fuzz.xml` kept 30 days as artifacts. The weekly schedule of this workflow was removed on 2026-12-21, after the first Buildbot run passed (Buildbot itself was removed on 2026-12-27) | `.github/workflows/fuzz-long.yml` |
 
 ## Add a target
 
@@ -66,8 +66,10 @@ On 2026-12-16 on Ubuntu with clang 18.1.3 and Nim 2.4.0:
 
 On 2026-12-20, `tools/fuzz.py --seconds 120` on this machine (amd64, clang 18, the pinned compiler and sources): six targets, 20 seconds each (measured 21.1 to 21.5), 0 failures, exit 0; the corpus grew in `--corpus` and was merged; a second run with `--seconds 0` replayed it (exit 0). The rule of 90 % was checked on the function that decides it (17.9 s of 20 s is refused), not by a run that fell short.
 
-On 2026-12-21, the first run on Buildbot (builder `fuzz-nim-hsm`, build 1, 04:18-05:23 UTC, with `--cache`; read from its JUnit file): 6 targets of 600 seconds requested (measured 601.4 to 601.9), no failure, error or skip, 0 crash files, 27 044 765 executions, 4 497 corpus files.
+On 2026-12-21, the first run on Buildbot (builder `fuzz-nim-hsm`, build 1, 04:18-05:23 UTC, with `--cache`; read from its JUnit file): 6 targets of 600 seconds requested (measured 601.4 to 601.9), no failure, error or skip, 0 crash files, 27 044 765 executions, 4 497 corpus files. This was the only run on Buildbot: the weekly schedule there was taken off on 2026-12-24 and the whole Buildbot was removed on 2026-12-27 by the owner.
+
+On 2026-12-27, the first weekly run on CiNim (run `s1_1k3gdckcbwf`, trigger `fuzz-nim-nim-hsm-weekly`, ended 08:09 UTC), as reported by the CiNim session: 6 targets of 1800 seconds requested (measured 1801 to 1802), 0 failures, about 80 million executions, the corpus restored with 4 497 files and saved with 5 475. Not read by this repository's session from the JUnit file: the numbers are the report's.
 
 On 2026-12-21 the image of `tools/fuzz/Dockerfile` was built and `python3 -I tools/fuzz.py --seconds 20 --corpus … --crashes … --cache … --junit …` was run in it with the repository mounted at `/src` as the shared workflow does: six targets, 0 problems, exit 0.
 
-Not run: the workflows on GitHub (`fuzz-long.yml` after the change); the weekly run of 3 hours on Buildbot (the first one was 10 minutes a target); arm64; the differential kind (a second implementation to compare with).
+Not run: the workflows on GitHub (`fuzz-long.yml` after the change); the JUnit file of the CiNim weekly run read here (only its report was); the saved crashes of a failing weekly run reaching the repository by a pull request; arm64; the differential kind (a second implementation to compare with).
