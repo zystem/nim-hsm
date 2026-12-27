@@ -2,11 +2,10 @@
 ## at once, and one that waits longer than the queue time gives up.
 import std/[locks, monotimes, times, os]
 
-type
-  Gate* = ref object
-    lock: Lock
-    concurrent, running, admitted: int
-    queueMs: int
+type Gate* = ref object
+  lock: Lock
+  concurrent, running, admitted: int
+  queueMs: int
 
 proc newGate*(concurrent: int, queueMs: int): Gate =
   result = Gate(concurrent: concurrent, queueMs: queueMs)
@@ -14,7 +13,8 @@ proc newGate*(concurrent: int, queueMs: int): Gate =
 
 proc take*(g: Gate): bool =
   ## true: the caller has a turn and must call release.
-  if g == nil: return true
+  if g == nil:
+    return true
   acquire(g.lock)
   if g.admitted >= 2 * g.concurrent:
     release(g.lock)
@@ -29,7 +29,8 @@ proc take*(g: Gate): bool =
       release(g.lock)
       return true
     release(g.lock)
-    if getMonoTime() >= deadline: break
+    if getMonoTime() >= deadline:
+      break
     sleep(1)
   acquire(g.lock)
   dec g.admitted
@@ -37,13 +38,19 @@ proc take*(g: Gate): bool =
   false
 
 proc release*(g: Gate) =
-  if g == nil: return
+  if g == nil:
+    return
   acquire(g.lock)
   dec g.running
   dec g.admitted
   release(g.lock)
 
 proc running*(g: Gate): int =
-  acquire(g.lock); result = g.running; release(g.lock)
+  acquire(g.lock)
+  result = g.running
+  release(g.lock)
+
 proc inLine*(g: Gate): int =
-  acquire(g.lock); result = g.admitted; release(g.lock)
+  acquire(g.lock)
+  result = g.admitted
+  release(g.lock)

@@ -7,12 +7,28 @@ import ../src/nimhsm/[http, sigv4]
 
 fuzzEntry(input):
   let lines = input.split('\n', 2)
-  var r = HttpRequest(meth: "POST", path: "/", rawPath: "/", query: (if lines.len > 1: lines[1] else: ""),
-                      body: (if lines.len > 2: lines[2] else: ""))
-  r.headers = {"authorization": lines[0], "host": "localhost", "x-amz-date": "20261216T120000Z",
-               "x-amz-target": "TrentService.Encrypt"}.toTable
+  var r = HttpRequest(
+    meth: "POST",
+    path: "/",
+    rawPath: "/",
+    query: (if lines.len > 1: lines[1] else: ""),
+    body: (if lines.len > 2: lines[2] else: ""),
+  )
+  r.headers = {
+    "authorization": lines[0],
+    "host": "localhost",
+    "x-amz-date": "20261216T120000Z",
+    "x-amz-target": "TrentService.Encrypt",
+  }.toTable
   var akid = ""
-  let err = verify(r, r.body, "local", "kms",
-                   proc (a: string): Option[string] {.gcsafe.} = some("0123456789abcdef0123456789abcdef01234567"),
-                   1_797_422_400'i64, akid)
+  let err = verify(
+    r,
+    r.body,
+    "local",
+    "kms",
+    proc(a: string): Option[string] {.gcsafe.} =
+      some("0123456789abcdef0123456789abcdef01234567"),
+    1_797_422_400'i64,
+    akid,
+  )
   doAssert err != seNone, "a request was accepted"
