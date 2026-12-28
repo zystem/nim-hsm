@@ -1,0 +1,6 @@
+# The public keys that sign the release tags of nim-hsm (the format of `ssh-keygen -Y verify` and of git's gpg.ssh.allowedSignersFile).
+# Check a tag: git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v vX.Y.Z
+# The owner (zystem; fingerprint SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo).
+10708003+zystem@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8dc7MUvkun/14yTINPM/
+# The second maintainer (Juliesergienko; fingerprint SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU). The principal is * on the owner's decision of 2026-12-28.
+* namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB7KC9/qbsWxk9Uhvxkzbp0bP8tr60UZM7a+DdjtddsN

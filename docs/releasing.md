@@ -49,6 +49,16 @@ python3 tools/release/pkgtest.py dist 0.1.0
 
 `pkgtest.py` installs the deb and the rpm in clean containers and writes `build/pkgtest.xml`.
 
+## Check who signed a tag
+
+The tags are signed with an SSH key of a maintainer. The public keys that may sign are in [allowed_signers](allowed_signers) (the owner and the second maintainer, Juliesergienko). Check a tag with the file:
+
+```bash
+git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v v0.1.1
+```
+
+It prints `Good "git" signature for … with ED25519 key SHA256:lW4afK66…` for a tag that the owner signed. Run on 2026-12-28 for `v0.1.0` and `v0.1.1`: both good, exit 0 (output cut after the first line). Not run: a tag signed with the second maintainer's key; none exists yet, so check the first one with this command before relying on it. A key is added to the file by a pull request.
+
 ## What was run
 
 On 2026-12-14, with the tree of the branch `packaging` before it was committed:

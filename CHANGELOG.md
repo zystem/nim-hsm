@@ -7,6 +7,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 ### Changed (fuzzing)
 - The weekly long fuzz run is on CiNim (`fuzz-nim-nim-hsm-weekly`, six targets of 1800 s; its first run on 2026-12-27 is reported passed, 0 failures, corpus 4 497 to 5 475 files; not read from the JUnit file here). It ran on Buildbot first (build 1 on 2026-12-21 passed); Buildbot was removed on 2026-12-27. `fuzz-long.yml` has no schedule and stays as a run on demand.
 
+### Added (release keys)
+- `docs/allowed_signers`: the public keys that sign release tags (the owner and the second maintainer, so that either can release), the check `git tag -v` in `docs/releasing.md`, and a line in `GOVERNANCE.md`. Checked for the owner's key on `v0.1.0` and `v0.1.1` (2026-12-28); not run for the second maintainer's key.
+
 ### Added (style)
 - The check `nph.yml` (the shared workflow of zystem/ci v0.1.3): every `.nim` and `.nims` file must be formatted by nph v0.7.0. All 55 files that were not formatted are formatted in one commit (no change of meaning; `release.py test` passed, 80 cases, on 2026-12-27). Not run: the check in CI before this pull request; it is not yet a required check of `main`.
 
