@@ -4,6 +4,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added (static analysis)
+- The check `nim-analyzer.yml` (the shared workflow of zystem/ci v0.1.5, nim-analyzer image 0.3.2) runs on `src/nimhsm.nim` on every pull request and every push to `main`; the packages come from `tools/analyzer_deps.py` (the pinned sources of `pins.json`). It is **not a required check yet**: nim-analyzer 0.3.1 run by hand on 2026-12-29 (the script of v0.1.4, no workflow) found 25 findings (NA008 18, NA006 4, NA011 2, NA014 1) that are not mended, so the check is red until they are. Not run: the workflow on GitHub, and 0.3.2 on this code.
+
 ### Changed (fuzzing)
 - The weekly long fuzz run is on CiNim (`fuzz-nim-nim-hsm-weekly`, six targets of 1800 s; its first run on 2026-12-27 is reported passed, 0 failures, corpus 4 497 to 5 475 files; not read from the JUnit file here). It ran on Buildbot first (build 1 on 2026-12-21 passed); Buildbot was removed on 2026-12-27. `fuzz-long.yml` has no schedule and stays as a run on demand.
 
