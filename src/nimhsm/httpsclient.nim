@@ -163,8 +163,8 @@ proc request*(
       result.body.setLen need
     try:
       (t.close(); flush())
-    except CatchableError:
-      discard
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: https client: closing the connection failed: " & e.msg
   except TlsError as e:
     raise newException(NetError, e.msg)
 

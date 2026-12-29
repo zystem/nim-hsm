@@ -161,21 +161,26 @@ proc boolean(n: Node, what: string): bool =
       else: "a collection") & " into bool (" & what & ")",
   )
 
+proc scalarInt(t: string): Option[int] =
+  var v: int
+  try:
+    if t.startsWith("0x"):
+      return some parseHexInt(t)
+    if t.startsWith("0o"):
+      return some parseOctInt(t)
+    if t.len > 0 and t.parseInt(v) == t.len:
+      return some v
+  except ValueError:
+    return none(int) # a number that does not fit, or is not one
+  none(int)
+
 proc integer(n: Node, what: string): int =
   if n.isNull:
     return 0
   if n.kind == nkScalar and not n.quoted:
-    var v: int
-    var t = n.text.replace("_", "")
-    try:
-      if t.startsWith("0x"):
-        return parseHexInt(t)
-      if t.startsWith("0o"):
-        return parseOctInt(t)
-      if t.len > 0 and t.parseInt(v) == t.len:
-        return v
-    except ValueError:
-      discard
+    let r = scalarInt(n.text.replace("_", ""))
+    if r.isSome:
+      return r.get
   bad(
     n.line,
     "cannot unmarshal " &

@@ -173,8 +173,8 @@ proc handleConn(ctx: ptr ConnCtx) {.thread, gcsafe.} =
     discard server.active.fetchSub(1)
     try:
       c.sock.close()
-    except CatchableError:
-      discard
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: closing a connection failed: " & e.msg
     me.done.store(true)
   try:
     if cc.tls != nil:

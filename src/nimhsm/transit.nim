@@ -193,7 +193,7 @@ proc keyInfo(g: Generation, name: string, k: Key): string =
           goJsonString(b64encode(pt)) & "}",
       )
     except TokenError:
-      discard
+      continue # a version whose key cannot be read is left out of the list
   vers.sort(
     proc(a, b: (string, string)): int =
       cmp(a[0], b[0])

@@ -118,12 +118,12 @@ proc libRestart(l: Library, m: Module, seen: uint64) =
   try:
     try:
       m.finalize()
-    except CatchableError:
-      discard
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: pkcs11: finalize before a restart failed: " & e.msg
     try:
       m.initialize()
-    except CatchableError:
-      discard
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: pkcs11: initialize after a restart failed: " & e.msg
   finally:
     inc l.gen
     l.last = getMonoTime()
@@ -161,8 +161,8 @@ proc dropSession(c: Core) =
   if c.open:
     try:
       c.m.closeSession(c.sh)
-    except CatchableError:
-      discard
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: pkcs11: closing a session failed: " & e.msg
   c.open = false
   c.loggedIn = false
   inc c.epoch
@@ -472,8 +472,8 @@ proc close*(t: Pkcs11Token) =
     if c.open:
       try:
         c.m.logout(c.sh)
-      except CatchableError:
-        discard
+      except CatchableError as e:
+        stderr.writeLine "nimhsm: pkcs11: logout failed: " & e.msg
       dropSession(c)
     wipe(c.pin)
     c.pin = @[]
@@ -487,7 +487,7 @@ proc lookForToken(c: Core): bool =
     try:
       ensureSession(c)
     except CatchableError:
-      discard # the token not being there is what is waited for
+      return c.waiting # the token not being there is what is waited for
     return c.waiting
 
 proc watch(c: Core) {.thread.} =
