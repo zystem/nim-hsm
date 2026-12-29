@@ -220,13 +220,14 @@ proc call(t: Target, c: Common, op: string, body: JsonNode): JsonNode =
       for m in j["errors"]:
         err.messages.add m.getStr
   except CatchableError:
-    discard
+    err.messages.setLen 0
+      # a body that is not what the server sends: no half-read messages
   try:
     let s = parseInt(resp.headers.getOrDefault("retry-after"))
     if s > 0:
       err.retryAfter = s
   except ValueError:
-    discard
+    err.retryAfter = 0 # not a number of seconds: no delay is offered
   err.msg =
     op & ": HTTP " & $err.status & ": " &
     (if err.messages.len > 0: err.messages.join("; ") else: "error")
@@ -808,11 +809,12 @@ proc runPing*(args: seq[string]): int =
     let s = newSocket(buffered = false)
     try:
       s.connect(host, Port(port), ms)
-      s.close()
       return 0
     except CatchableError as e:
       stderr.writeLine prog & ": dial tcp " & a & ": " & e.msg
       return 1
+    finally:
+      s.close()
   if f.get("cert") == "" or f.get("key") == "" or f.get("ca") == "":
     stderr.writeLine prog & ": ping: -cert, -key and -ca go together"
     return 2
@@ -885,3 +887,6 @@ proc runUnlock*(adminSocket, tokenName: string, pinStdin: bool): int =
   except CatchableError as e:
     stderr.writeLine prog & ": " & e.msg
     return 1
+  finally:
+    if s != nil:
+      s.close()

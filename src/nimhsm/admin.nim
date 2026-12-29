@@ -164,16 +164,17 @@ proc serveLoop*(a: Admin) =
         else:
           textReply(400, "bad request")
       let s = render(resp, false)
-      discard client.send(s.cstring, s.len)
-    except CatchableError:
-      discard
+      if client.send(s.cstring, s.len) != s.len:
+        stderr.writeLine "nimhsm: admin socket: the reply was not sent in full"
+    except CatchableError as e:
+      stderr.writeLine "nimhsm: admin socket: request failed: " & e.msg
     finally:
       try:
         client.close()
-      except CatchableError:
-        discard
+      except CatchableError as e:
+        stderr.writeLine "nimhsm: admin socket: closing a connection failed: " & e.msg
   try:
     a.sock.close()
-  except CatchableError:
-    discard
+  except CatchableError as e:
+    stderr.writeLine "nimhsm: admin socket: closing the socket failed: " & e.msg
   removeFile(a.path)

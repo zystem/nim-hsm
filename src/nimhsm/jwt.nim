@@ -197,7 +197,7 @@ proc peekIssuer*(tok: string): Option[string] =
         j["iss"].getStr != "":
       return some j["iss"].getStr
   except CatchableError:
-    discard
+    return none(string)
   none(string)
 
 proc rsaVerify*(pub: RsaPub, alg: string, signed: string, sig: seq[byte]): bool =

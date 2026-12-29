@@ -102,12 +102,12 @@ proc describe*(cfg: Config, toks: Tokens): seq[string] =
     let k = cfg.keys[cfg.findKey(name)][1]
     for i, v in k.versions:
       for j, h in v.holders:
-        var fp = "(unreadable)"
+        var fp: string
         let st = toks[h.token].state
         try:
           fp = fingerprint(toks[h.token].point(h.label))
         except CatchableError:
-          discard
+          fp = "(unreadable)"
         let role = if j > 0: "replica" else: "primary"
         let pin =
           if v.fingerprint != "":
@@ -215,8 +215,8 @@ proc processGauges(): seq[Gauge] =
         help: "Resident memory of the process.",
         value: float64(parseInt(f[1]) * 4096),
       )
-  except CatchableError:
-    discard
+  except CatchableError as e:
+    stderr.writeLine "nimhsm: metrics: the memory of the process is not read: " & e.msg
   try:
     var n = 0
     for _ in walkDir("/proc/self/fd"):
@@ -226,8 +226,8 @@ proc processGauges(): seq[Gauge] =
       help: "Open file descriptors.",
       value: float64(n),
     )
-  except CatchableError:
-    discard
+  except CatchableError as e:
+    stderr.writeLine "nimhsm: metrics: the open files are not counted: " & e.msg
 
 proc metricsText*(a: App): string =
   var g: seq[Gauge]
