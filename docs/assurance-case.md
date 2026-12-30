@@ -43,4 +43,4 @@ The release build is position independent (`-fPIE`, `-pie`), with `relro` and `n
 
 ## 5. Gaps (known)
 
-One maintainer and no second reviewer; no audit of the code or of the libraries; no `mlock`; no static analysis tool for Nim is run (none known that is free); no signed release yet; checks not run on arm64. See [roadmap.md](roadmap.md) and [STATUS.md](../STATUS.md).
+One maintainer and no second reviewer; no audit of the code or of the libraries; no `mlock`; the only static analysis tool for Nim is nim-analyzer, the owner's own, with a limited list of rules (required check of `main` since 2026-12-30); no signed release yet; checks not run on arm64. See [roadmap.md](roadmap.md) and [STATUS.md](../STATUS.md).
