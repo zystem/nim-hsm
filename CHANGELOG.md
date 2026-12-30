@@ -4,6 +4,9 @@ All notable changes to nim-hsm. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added (dudect)
+- The control `hkdf-both-random` (the operation of `hkdf-sha256` with both classes random, which must not show a difference) runs in the job of `hkdf-sha256`, on the same machine; if it shows |t| above 10 the run fails and says the method is too noisy for that operation. Why: `hkdf-sha256` was above 10 in the long runs of 2026-12-23 (t -111) and 2026-12-28 (t +12.4, the sign flipped), and 10-minute runs here on 2026-12-29 showed nothing (|t| at most 1.8, the control the same). The threshold and the other cases are not changed. Run here: `run.py selftest`, `check-matrix`, 20 s of the case and its controls (all ok). Not run: the long run with the control on GitHub; the cause of the hkdf-sha256 result is not found.
+
 ### Added (static analysis)
 - The check `nim-analyzer.yml` (the shared workflow of zystem/ci v0.1.5, nim-analyzer image 0.3.2) runs on `src/nimhsm.nim` on every pull request and every push to `main`; the packages come from `tools/analyzer_deps.py` (the pinned sources of `pins.json`). The first run on GitHub (2026-12-29) found 21 warnings (NA008 empty-except 18, NA011 resource-leak 2, NA014 unchecked-result 1) and 4 notes (NA006); all 21 are mended in the code, none is switched off: an error that was dropped is now written to stderr, returned or skipped on purpose, the two sockets of `cli.nim` are closed in `finally`, and the reply of the admin socket is checked for a short write. By hand with 0.3.1 after the change: 0 warnings but the 4 NA006 (notes in 0.3.2). `release.py test` passed, 80 cases. It is a required check of `main` since 2026-12-30 (`nim-analyzer / nim-analyzer`, 10 required checks in all, read back from the branch protection); it was green on the 12 checks of the pull request after the change.
 

@@ -2,7 +2,7 @@ name: dudect (long run)
 # A statistical test of the timing of the crypto (docs/dudect.md): each case is timed for hours on two classes of input, in a random order,
 # once a week and on demand, never on a laptop. The verdict is JUnit XML (build/results/tdudect.xml) and the hours that the programs
 # measured themselves (build/results/dudect-counts.json), kept as artifacts. A case with |t| above 10 is a fault: mend the code, never
-# raise the threshold. The two controls (an early-exit comparison, which must show a leak, and a null case, which must not) run in every job.
+# raise the threshold. The two controls (an early-exit comparison, which must show a leak, and a null case, which must not) run in every job; the job of hkdf-sha256 also runs hkdf-both-random, the same operation with both classes random, which must not show a difference either.
 on:
   schedule:
     - cron: '23 4 * * 3'
