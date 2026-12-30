@@ -24,9 +24,9 @@ Each rule says **what is done today** and **what is not done**. A rule that no t
 
 ## Static analysis findings
 
-- **What exists.** There is no static analysis tool for Nim in use (CodeQL does not read Nim). What runs: the compiler's warnings, which are errors in every release build (`WARNINGS_AS_ERRORS` in `tools/release/release.py`); the fuzz targets under AddressSanitizer and UBSan; the Valgrind check for secret-dependent branches; and Scorecard.
+- **What exists.** CodeQL does not read Nim, so the static analysis is nim-analyzer (the owner's analyzer of Nim code, run on `src/nimhsm.nim` by `nim-analyzer.yml`, a required check of `main` since 2026-12-30). What runs: nim-analyzer; the compiler's warnings, which are errors in every release build (`WARNINGS_AS_ERRORS` in `tools/release/release.py`); the fuzz targets under AddressSanitizer and UBSan; the Valgrind check for secret-dependent branches; and Scorecard.
 - **Threshold.** A finding of any of these that is a security weakness is fixed before the change is merged. A finding that is not exploitable may be left only with a written reason next to it (a comment in the code and a line in the pull request). A warning is not switched off to get green.
-- **Not done.** A change is blocked by the compiler warnings and by the required checks of `main` (`test`, `reproducible`, `fuzz`, `fuzz-replay`, `wycheproof`, `ctgrind`, `wipe`, `dco`, `nph`; read from the rules of `main` on 2026-12-28), and by nothing else; the weaknesses that only a static analyzer of Nim would find are not looked for.
+- **Not done.** A change is blocked by the compiler warnings and by the required checks of `main` (`test`, `reproducible`, `fuzz`, `fuzz-replay`, `wycheproof`, `ctgrind`, `wipe`, `dco`, `nph`, `nim-analyzer`; read from the rules of `main` on 2026-12-30), and by nothing else; nim-analyzer looks only for the weaknesses its rules know (shell calls, secret comparison, empty `except`, leaks of files and sockets, unchecked results and the like), and only in the code that `src/nimhsm.nim` reaches.
 
 ## Collaborators and escalated permissions
 
