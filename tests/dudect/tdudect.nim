@@ -174,6 +174,16 @@ proc cases(): seq[Case] =
         keep(hmac(hkSha256, toOpenArray(p, 0, 31), msg)),
     ),
     Case(
+      # the control of hkdf-sha256: the same operation, both classes random. It must NOT show a difference (tools/dudect/run.py runs it in the
+      # job of hkdf-sha256); if it does, the method is too noisy for this operation and the result of hkdf-sha256 proves nothing.
+      name: "hkdf-both-random",
+      inLen: 32,
+      fix: proc(p: ptr UncheckedArray[byte]) =
+        fillRandom(p, 32),
+      op: proc(p: ptr UncheckedArray[byte]) =
+        keep(hkdf(hkSha256, toOpenArray(p, 0, 31), nonce12, aad, 48)),
+    ),
+    Case(
       name: "hkdf-sha256",
       inLen: 32,
       fix: fixed32,

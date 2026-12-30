@@ -19,6 +19,7 @@ A long run is **never** for a laptop: `.github/workflows/dudect.yml` runs it on 
 Two cases run in every job, and a run in which either does not behave fails, so a test that sees nothing, or sees noise, cannot pass:
 
 - `leaky-equal`: an early-exit comparison. It **must** show a leak (|t| far above 10).
+- `hkdf-both-random`: the same operation as `hkdf-sha256` with both classes random, run in the job of `hkdf-sha256` (so on the same machine). It must **not** show a difference either: the long runs of 2026-12-23 and 2026-12-28 had `hkdf-sha256` above 10 once with `t` -111 and once with +12.4 (the sign flipped), and the control is there to say whether the method is too noisy for this operation on the runner. If the control shows one, the case beside it proves nothing and the run fails.
 - `null`: the same operation on two classes of the same distribution. It must **not** show one. A shared runner is noisy; if this control shows a difference, the run is too noisy to trust and is told so.
 
 ## Cases
