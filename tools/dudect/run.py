@@ -25,21 +25,22 @@ BUILD = ROOT / "build"
 RESULTS = BUILD / "results"
 THRESHOLD = 10.0
 MUST_LEAK, MUST_NOT = "leaky-equal", "null"
-# A control of its own operation, run in the job of its case (on the same machine): the same operation with both classes random. It must NOT
-# show a difference either; if it does, the method is too noisy for that operation and the case beside it proves nothing.
-PAIRED = {"hkdf-sha256": "hkdf-both-random"}
-NULLS = {MUST_NOT, *PAIRED.values()}
+# A case with a third class (`nullPair` in tdudect.nim) times random against random in the same chunks, so in the same hour and on the same
+# machine, and reports it as null_t_max. It must NOT show a difference: if it does, the method is too noisy for that operation then and the
+# result of the case proves nothing.
 KNOWN = {e["case"]: e["why"] for e in json.loads((ROOT / "tools/dudect/known.json").read_text())["entries"]}
 
 
-def verdict(case, t_max):
+def verdict(case, t_max, null_t_max=None):
     """None when the case is as it must be, else the reason."""
     leak = abs(t_max) > THRESHOLD
+    if null_t_max is not None and abs(null_t_max) > THRESHOLD:
+        return "its own null control (random against random, timed in the same chunks) shows a difference (|t| = %.1f): too noisy to trust, the result (|t| = %.1f) proves nothing" % (abs(null_t_max), abs(t_max))
     if case in KNOWN:
         return None if leak else "the known difference of tools/dudect/known.json does not show (|t| = %.1f): the entry is stale, remove it" % abs(t_max)
     if case == MUST_LEAK:
         return None if leak else "the control did not show a leak (|t| = %.1f): the test sees nothing" % abs(t_max)
-    if case in NULLS:
+    if case == MUST_NOT:
         return "the null control shows a difference (|t| = %.1f): the run is too noisy to trust" % abs(t_max) if leak else None
     return "|t| = %.1f above %.0f: the time depends on the secret" % (abs(t_max), THRESHOLD) if leak else None
 
@@ -50,8 +51,8 @@ def selftest():
     assert verdict("x", 10.0) is None and verdict("x", 10.01) is not None
     assert verdict(MUST_LEAK, 500.0) is None and verdict(MUST_LEAK, 2.0) is not None
     assert verdict(MUST_NOT, 2.0) is None and verdict(MUST_NOT, 40.0) is not None
-    for c in PAIRED.values():                               # the control of an operation is a null control too
-        assert verdict(c, 2.0) is None and verdict(c, -40.0) is not None
+    assert verdict("x", 30.0, 2.0) is not None and verdict("x", 3.0, 2.0) is None   # a leak with a clean null control is a leak
+    assert verdict("x", 3.0, -40.0) is not None and verdict("x", 30.0, -40.0) is not None   # a noisy null control fails the case, either way
     KNOWN["k"] = "why"
     assert verdict("k", 50.0) is None and verdict("k", 2.0) is not None      # a known difference must still show
     del KNOWN["k"]
@@ -63,7 +64,7 @@ def check_matrix():
     src = (ROOT / "tests/dudect/tdudect.nim").read_text()
     wf = (ROOT / ".github/workflows/dudect.yml").read_text()
     import re
-    cases = set(re.findall(r'Case\(\s*name: "([^"]+)"', src)) - {MUST_LEAK} - NULLS
+    cases = set(re.findall(r'Case\(\s*name: "([^"]+)"', src)) - {MUST_LEAK, MUST_NOT}
     m = re.search(r"case: \[([^\]]*)\]", wf)
     if m is None:
         sys.exit("check-matrix: no `case: [...]` in .github/workflows/dudect.yml")
@@ -98,9 +99,6 @@ def main():
     for c in (MUST_LEAK, MUST_NOT):
         if c not in want:
             want.insert(0, c)
-    for c, ctl in PAIRED.items():
-        if c in want and ctl not in want:
-            want.insert(want.index(c) + 1, ctl)
     unknown = [c for c in want if c not in every]
     if unknown:
         sys.exit("run.py: unknown case(s): %s" % unknown)
@@ -108,14 +106,15 @@ def main():
     for case in want:
         out = subprocess.run([exe, case, str(a.seconds)], capture_output=True, text=True, check=True).stdout
         r = json.loads(out.strip().splitlines()[-1])
-        r["why"] = verdict(case, r["t_max"])
+        r["why"] = verdict(case, r["t_max"], r.get("null_t_max"))
         rows.append(r)
-        print("%-24s |t| max %9.2f (raw %8.2f)  n=%d+%d  %.0fs  %s" % (case, abs(r["t_max"]), abs(r["t_raw"]), r["n0"], r["n1"],
-              r["elapsed_s"], r["why"] or "ok"), flush=True)
+        nul = "  null |t| %.2f" % abs(r["null_t_max"]) if "null_t_max" in r else ""
+        print("%-24s |t| max %9.2f (raw %8.2f)  n=%d+%d  %.0fs%s  %s" % (case, abs(r["t_max"]), abs(r["t_raw"]), r["n0"], r["n1"],
+              r["elapsed_s"], nul, r["why"] or "ok"), flush=True)
     suite = ET.Element("testsuite", name="dudect", tests=str(len(rows)), failures=str(sum(1 for r in rows if r["why"])))
     for r in rows:
         tc = ET.SubElement(suite, "testcase", classname="dudect", name=r["case"], time="%.1f" % r["elapsed_s"])
-        ET.SubElement(tc, "system-out").text = json.dumps({k: r[k] for k in ("n0", "n1", "t_raw", "t_max", "t_max_test", "mean0", "mean1")})
+        ET.SubElement(tc, "system-out").text = json.dumps({k: r[k] for k in ("n0", "n1", "t_raw", "t_max", "t_max_test", "mean0", "mean1", "null_t_raw", "null_t_max", "null_t_max_test", "null_n") if k in r})
         if r["why"]:
             ET.SubElement(tc, "failure", message=r["why"])
     RESULTS.mkdir(parents=True, exist_ok=True)

@@ -55,6 +55,8 @@ type
     fix: proc(p: ptr UncheckedArray[byte]) # class 0 input
     rand: proc(p: ptr UncheckedArray[byte]) # class 1 input (default: random bytes)
     op: proc(p: ptr UncheckedArray[byte])
+    nullPair: bool
+      # a third class, random like class 1, timed in the same chunks: the test of class 1 against class 2 is a null control of the same hour
 
   Welch = object
     n: array[2, float]
@@ -173,19 +175,12 @@ proc cases(): seq[Case] =
       op: proc(p: ptr UncheckedArray[byte]) =
         keep(hmac(hkSha256, toOpenArray(p, 0, 31), msg)),
     ),
-    Case(
-      # the control of hkdf-sha256: the same operation, both classes random. It must NOT show a difference (tools/dudect/run.py runs it in the
-      # job of hkdf-sha256); if it does, the method is too noisy for this operation and the result of hkdf-sha256 proves nothing.
-      name: "hkdf-both-random",
-      inLen: 32,
-      fix: proc(p: ptr UncheckedArray[byte]) =
-        fillRandom(p, 32),
-      op: proc(p: ptr UncheckedArray[byte]) =
-        keep(hkdf(hkSha256, toOpenArray(p, 0, 31), nonce12, aad, 48)),
-    ),
+    # nullPair: the control of this case in the same hour (the long runs of 2026-12-23 .. 12-31 had it above 10 with a changing sign and cut;
+    # a control timed in another hour cannot show the noise of this one)
     Case(
       name: "hkdf-sha256",
       inLen: 32,
+      nullPair: true,
       fix: fixed32,
       op: proc(p: ptr UncheckedArray[byte]) =
         keep(hkdf(hkSha256, toOpenArray(p, 0, 31), nonce12, aad, 48)),
@@ -260,6 +255,8 @@ proc measure(c: Case, seconds: float): JsonNode =
   var cls = newSeq[uint8](Chunk)
   var dt = newSeq[uint64](Chunk)
   var tests: array[Cuts + 1, Welch]
+  var nullTests: array[Cuts + 1, Welch]
+    # class 1 (index 0) against class 2 (index 1), when the case has a third class
   var cut: array[Cuts, float] # the cuts (in ticks), from the first chunk
   var haveCuts = false
   let randFn =
@@ -275,7 +272,11 @@ proc measure(c: Case, seconds: float): JsonNode =
   while true:
     let base = cast[ptr UncheckedArray[byte]](addr inputs[0])
     for i in 0 ..< Chunk:
-      cls[i] = uint8(next() and 1)
+      cls[i] =
+        if c.nullPair:
+          uint8((next() shr 11) mod 3)
+        else:
+          uint8(next() and 1)
       let p = cast[ptr UncheckedArray[byte]](addr base[i * width])
       if cls[i] == 0:
         c.fix(p)
@@ -300,10 +301,16 @@ proc measure(c: Case, seconds: float): JsonNode =
     for i in 0 ..< Chunk:
       let x = float(dt[i])
       let k = int(cls[i])
-      tests[0].push(k, x)
-      for j in 0 ..< Cuts:
-        if x < cut[j]:
-          tests[j + 1].push(k, x)
+      if k < 2:
+        tests[0].push(k, x)
+        for j in 0 ..< Cuts:
+          if x < cut[j]:
+            tests[j + 1].push(k, x)
+      if k >= 1:
+        nullTests[0].push(k - 1, x)
+        for j in 0 ..< Cuts:
+          if x < cut[j]:
+            nullTests[j + 1].push(k - 1, x)
     inc rounds
     if float((getMonoTime() - start).inNanoseconds) / 1e9 >= seconds:
       break
@@ -313,7 +320,12 @@ proc measure(c: Case, seconds: float): JsonNode =
   for j in 0 .. Cuts:
     if abs(t(tests[j])) > abs(tmax):
       (tmax = t(tests[j]); which = j)
-  %*{
+  var nmax = 0.0
+  var nwhich = 0
+  for j in 0 .. Cuts:
+    if abs(t(nullTests[j])) > abs(nmax):
+      (nmax = t(nullTests[j]); nwhich = j)
+  result = %*{
     "case": c.name,
     "elapsed_s": elapsed,
     "n0": int(tests[0].n[0]),
@@ -324,6 +336,11 @@ proc measure(c: Case, seconds: float): JsonNode =
     "mean0": tests[0].mean[0],
     "mean1": tests[0].mean[1],
   }
+  if c.nullPair:
+    result["null_t_raw"] = %t(nullTests[0])
+    result["null_t_max"] = %nmax
+    result["null_t_max_test"] = %nwhich
+    result["null_n"] = %int(nullTests[0].n[0])
 
 when isMainModule:
   if paramCount() == 1 and paramStr(1) == "list":
