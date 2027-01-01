@@ -45,6 +45,17 @@ def verdict(case, t_max, null_t_max=None):
     return "|t| = %.1f above %.0f: the time depends on the secret" % (abs(t_max), THRESHOLD) if leak else None
 
 
+def cpu_model():
+    """The model of the processor (the first `model name` line of /proc/cpuinfo), or the reason it is not known: a result depends on it."""
+    try:
+        for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith(("model name", "Model", "Hardware")):
+                return line.split(":", 1)[1].strip()
+        return "unknown: no model line in /proc/cpuinfo"
+    except OSError as e:
+        return "unknown: %s" % e
+
+
 def selftest():
     assert verdict("x", 3.0) is None
     assert verdict("x", -12.0) is not None                  # a negative t is a leak too
@@ -56,6 +67,7 @@ def selftest():
     KNOWN["k"] = "why"
     assert verdict("k", 50.0) is None and verdict("k", 2.0) is not None      # a known difference must still show
     del KNOWN["k"]
+    assert cpu_model()
     print("selftest: ok")
 
 
@@ -108,19 +120,19 @@ def main():
         r = json.loads(out.strip().splitlines()[-1])
         r["why"] = verdict(case, r["t_max"], r.get("null_t_max"))
         rows.append(r)
-        nul = "  null |t| %.2f" % abs(r["null_t_max"]) if "null_t_max" in r else ""
+        nul = "".join("  %s |t| %.2f" % (nm, abs(r[nm + "_t_max"])) for nm in ("null", "ab", "br") if nm + "_t_max" in r)
         print("%-24s |t| max %9.2f (raw %8.2f)  n=%d+%d  %.0fs%s  %s" % (case, abs(r["t_max"]), abs(r["t_raw"]), r["n0"], r["n1"],
               r["elapsed_s"], nul, r["why"] or "ok"), flush=True)
     suite = ET.Element("testsuite", name="dudect", tests=str(len(rows)), failures=str(sum(1 for r in rows if r["why"])))
     for r in rows:
         tc = ET.SubElement(suite, "testcase", classname="dudect", name=r["case"], time="%.1f" % r["elapsed_s"])
-        ET.SubElement(tc, "system-out").text = json.dumps({k: r[k] for k in ("n0", "n1", "t_raw", "t_max", "t_max_test", "mean0", "mean1", "null_t_raw", "null_t_max", "null_t_max_test", "null_n") if k in r})
+        ET.SubElement(tc, "system-out").text = json.dumps({k: v for k, v in r.items() if k not in ("case", "elapsed_s", "why")})
         if r["why"]:
             ET.SubElement(tc, "failure", message=r["why"])
     RESULTS.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(suite).write(RESULTS / "tdudect.xml", encoding="utf-8", xml_declaration=True)
     hours = sum(r["elapsed_s"] for r in rows) / 3600
-    (RESULTS / "dudect-counts.json").write_text(json.dumps({"hours_measured": hours, "threshold": THRESHOLD, "cases": rows}, indent=1))
+    (RESULTS / "dudect-counts.json").write_text(json.dumps({"hours_measured": hours, "threshold": THRESHOLD, "cpu": cpu_model(), "cases": rows}, indent=1))
     root = ET.parse(RESULTS / "tdudect.xml").getroot()
     failed = [c.get("name") for c in root.iter("testcase") if c.find("failure") is not None]
     print("%d cases, %.3f hours measured by the programs; failed: %s" % (len(rows), hours, failed or "none"))

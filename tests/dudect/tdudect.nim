@@ -55,8 +55,11 @@ type
     fix: proc(p: ptr UncheckedArray[byte]) # class 0 input
     rand: proc(p: ptr UncheckedArray[byte]) # class 1 input (default: random bytes)
     op: proc(p: ptr UncheckedArray[byte])
+    # Extra classes, timed in the same chunks as classes 0 (fixed secret A) and 1 (random):
     nullPair: bool
-      # a third class, random like class 1, timed in the same chunks: the test of class 1 against class 2 is a null control of the same hour
+      # class 2, random like class 1: the test of class 1 against class 2 is a null control of the same hour
+    fixedB: bool
+      # class 3, a second fixed secret B: the tests of A against B and of B against random say whether the difference is in the value or in the repeat
 
   Welch = object
     n: array[2, float]
@@ -78,6 +81,10 @@ proc t(w: Welch): float =
     0.0
   else:
     (w.mean[0] - w.mean[1]) / den
+
+proc fixed32b(p: ptr UncheckedArray[byte]) =
+  for i in 0 ..< 32:
+    p[i] = byte(0x33 + 5 * i) # below the order of P-256 too (the first byte is 0x33)
 
 var sink {.volatile.}: byte
 proc keep(b: openArray[byte]) =
@@ -181,6 +188,7 @@ proc cases(): seq[Case] =
       name: "hkdf-sha256",
       inLen: 32,
       nullPair: true,
+      fixedB: true,
       fix: fixed32,
       op: proc(p: ptr UncheckedArray[byte]) =
         keep(hkdf(hkSha256, toOpenArray(p, 0, 31), nonce12, aad, 48)),
@@ -220,6 +228,7 @@ proc cases(): seq[Case] =
     Case(
       name: "ecdsa-sign",
       inLen: 32,
+      nullPair: true,
       fix: fixed32,
       rand: proc(p: ptr UncheckedArray[byte]) =
         (fillRandom(p, 32); scalarOk(p)),
@@ -255,8 +264,17 @@ proc measure(c: Case, seconds: float): JsonNode =
   var cls = newSeq[uint8](Chunk)
   var dt = newSeq[uint64](Chunk)
   var tests: array[Cuts + 1, Welch]
-  var nullTests: array[Cuts + 1, Welch]
-    # class 1 (index 0) against class 2 (index 1), when the case has a third class
+  # the tests of pairs of the extra classes, each with its cuts: (name, class a, class b); class a is index 0 of the test, class b index 1
+  var pairs: seq[(string, int, int)]
+  var classes: seq[int] = @[0, 1]
+  if c.nullPair:
+    classes.add 2
+    pairs.add ("null", 1, 2)
+  if c.fixedB:
+    classes.add 3
+    pairs.add ("ab", 0, 3)
+    pairs.add ("br", 3, 1)
+  var ptests = newSeq[array[Cuts + 1, Welch]](pairs.len)
   var cut: array[Cuts, float] # the cuts (in ticks), from the first chunk
   var haveCuts = false
   let randFn =
@@ -272,14 +290,12 @@ proc measure(c: Case, seconds: float): JsonNode =
   while true:
     let base = cast[ptr UncheckedArray[byte]](addr inputs[0])
     for i in 0 ..< Chunk:
-      cls[i] =
-        if c.nullPair:
-          uint8((next() shr 11) mod 3)
-        else:
-          uint8(next() and 1)
+      cls[i] = uint8(classes[int((next() shr 11) mod uint64(classes.len))])
       let p = cast[ptr UncheckedArray[byte]](addr base[i * width])
       if cls[i] == 0:
         c.fix(p)
+      elif cls[i] == 3:
+        fixed32b(p)
       else:
         randFn(p)
     for i in 0 ..< Chunk:
@@ -306,11 +322,19 @@ proc measure(c: Case, seconds: float): JsonNode =
         for j in 0 ..< Cuts:
           if x < cut[j]:
             tests[j + 1].push(k, x)
-      if k >= 1:
-        nullTests[0].push(k - 1, x)
-        for j in 0 ..< Cuts:
-          if x < cut[j]:
-            nullTests[j + 1].push(k - 1, x)
+      for q in 0 ..< pairs.len:
+        let side =
+          if k == pairs[q][1]:
+            0
+          elif k == pairs[q][2]:
+            1
+          else:
+            -1
+        if side >= 0:
+          ptests[q][0].push(side, x)
+          for j in 0 ..< Cuts:
+            if x < cut[j]:
+              ptests[q][j + 1].push(side, x)
     inc rounds
     if float((getMonoTime() - start).inNanoseconds) / 1e9 >= seconds:
       break
@@ -320,11 +344,6 @@ proc measure(c: Case, seconds: float): JsonNode =
   for j in 0 .. Cuts:
     if abs(t(tests[j])) > abs(tmax):
       (tmax = t(tests[j]); which = j)
-  var nmax = 0.0
-  var nwhich = 0
-  for j in 0 .. Cuts:
-    if abs(t(nullTests[j])) > abs(nmax):
-      (nmax = t(nullTests[j]); nwhich = j)
   result = %*{
     "case": c.name,
     "elapsed_s": elapsed,
@@ -336,11 +355,19 @@ proc measure(c: Case, seconds: float): JsonNode =
     "mean0": tests[0].mean[0],
     "mean1": tests[0].mean[1],
   }
-  if c.nullPair:
-    result["null_t_raw"] = %t(nullTests[0])
-    result["null_t_max"] = %nmax
-    result["null_t_max_test"] = %nwhich
-    result["null_n"] = %int(nullTests[0].n[0])
+  for q in 0 ..< pairs.len:
+    var pmax = 0.0
+    var pwhich = 0
+    for j in 0 .. Cuts:
+      if abs(t(ptests[q][j])) > abs(pmax):
+        (pmax = t(ptests[q][j]); pwhich = j)
+    let nm = pairs[q][0]
+    result[nm & "_t_raw"] = %t(ptests[q][0])
+    result[nm & "_t_max"] = %pmax
+    result[nm & "_t_max_test"] = %pwhich
+    result[nm & "_mean0"] = %ptests[q][0].mean[0]
+    result[nm & "_mean1"] = %ptests[q][0].mean[1]
+    result[nm & "_n"] = %int(ptests[q][0].n[0])
 
 when isMainModule:
   if paramCount() == 1 and paramStr(1) == "list":
