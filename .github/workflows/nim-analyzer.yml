@@ -3,9 +3,11 @@ name: nim-analyzer
 # nim-analyzer, the static analyzer of Nim code (the shared workflow of zystem/ci; the image is
 # pinned by digest there). SARIF goes to code scanning, the JUnit XML and the SARIF are kept as
 # the artifact `nim-analyzer`. A finding is mended in the code: no rule, file or level is
-# switched off. The nimble packages are the pinned ones of tools/release/pins.json, laid out by
-# tools/analyzer_deps.py. The check is not a required check of `main` yet: it reports the
-# findings that are not mended (see CHANGELOG.md).
+# switched off. The nimble packages are installed by `nimble-deps: true` of the shared workflow
+# (`nimble install --depsOnly` in the Nim image of nim-pkg, from nim_hsm.nimble). NOTE: the .nimble
+# file has `>=` versions, so the packages are the newest of the day, not the pinned ones of
+# tools/release/pins.json that the release build uses; they match today (2027-01-02).
+# The check is a required check of `main` since 2026-12-30.
 on:
   push:
     branches: [main]
@@ -19,7 +21,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: zystem/ci/.github/workflows/nim-analyzer.yml@390091a38afd23dffadd9974d1804ed102cf46e2 # v0.1.5
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@bb65fd50059b8268489ecbe1dabde18222042cce # v0.1.8
     with:
       project: src/nimhsm.nim
-      deps-script: tools/analyzer_deps.py
+      nimble-deps: true
