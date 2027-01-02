@@ -5,7 +5,7 @@
 # Every step is one program with its arguments; the logic is in tools/release/release.py (Python), not in shell. Base images are pinned by digest.
 # The program is dynamic (the PKCS#11 module is loaded with dlopen, which a static program cannot do); the program needs glibc 2.34 or newer (it is built on Debian 12, which has 2.36).
 # the compiler from the owner's mirror of the official Nim image, by digest (the same reference is in tools/release/pins.json)
-FROM ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41fe07ef09c9f489062cf04e5b7cbbeeafb03d90058588deab46f2798c AS nim
+FROM ghcr.io/zystem/nim-upstream:2.4.4@sha256:b1a122dab489df93c0d16aaf3875933f756f8241e3e4932296d7727b26b0a127 AS nim
 
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS build
 ARG VERSION=dev
